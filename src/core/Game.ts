@@ -491,7 +491,9 @@ export class Game {
       const x = i / scale - half, z = j / scale - half;
       const h = this.hf.height(x, z), wl = this.hf.waterLevel(x, z);
       let r: number, gg: number, b: number;
-      if (wl > h + 0.05) { const dpt = Math.min(1, (wl - h) / 4); r = 92 - dpt * 40; gg = 146 - dpt * 40; b = 160 - dpt * 20; }
+      const paddy = this.hf.maskSample(this.hf.mud, x, z) > 128;
+      if (paddy) { const ridge = (Math.abs(((x - PADDY.x0) / ((PADDY.x1 - PADDY.x0) / PADDY.cols)) % 1 - 0.5) > 0.47) || (Math.abs(((z - PADDY.z0) / ((PADDY.z1 - PADDY.z0) / PADDY.rows)) % 1 - 0.5) > 0.47); r = ridge ? 120 : 172; gg = ridge ? 136 : 182; b = ridge ? 70 : 84; }
+      else if (wl > h + 0.05) { const dpt = Math.min(1, (wl - h) / 4); r = 92 - dpt * 40; gg = 146 - dpt * 40; b = 160 - dpt * 20; }
       else {
         const fd = forestDensity(x, z), shade = clamp(0.8 + (h - 5) * 0.011, 0.65, 1.25);
         r = (176 - fd * 92) * shade; gg = (182 - fd * 58) * shade; b = (112 - fd * 52) * shade;
@@ -499,7 +501,6 @@ export class Game {
         const sand = this.hf.maskSample(this.hf.sand, x, z) / 255;
         r += (226 - r) * sand * 0.55; gg += (214 - gg) * sand * 0.55; b += (176 - b) * sand * 0.55;
         r += (214 - r) * path * 0.8; gg += (180 - gg) * path * 0.8; b += (128 - b) * path * 0.8;
-        if (this.hf.maskSample(this.hf.mud, x, z) > 128) { r = 164; gg = 172; b = 86; }
       }
       const k = (j * size + i) * 4; img.data[k] = r; img.data[k + 1] = gg; img.data[k + 2] = b; img.data[k + 3] = 255;
     }
@@ -530,11 +531,11 @@ export class Game {
       const vg = bg.createRadialGradient(S / 2, S / 2, S * 0.3, S / 2, S / 2, S * 0.72); vg.addColorStop(0, 'rgba(60,40,20,0)'); vg.addColorStop(1, 'rgba(40,24,10,0.65)');
       bg.fillStyle = vg; bg.fillRect(0, 0, S, S);
       bg.font = '600 15px Cinzel, Georgia, serif'; bg.textAlign = 'center';
-      const label = (t: string, x: number, z: number, dy = -12) => { bg.fillStyle = 'rgba(30,18,8,0.85)'; bg.fillText(t, toX(x) + 1, toY(z) + dy + 1); bg.fillStyle = '#fbe9c4'; bg.fillText(t, toX(x), toY(z) + dy); };
+      const label = (t: string, x: number, z: number, dy = -12, dx = 0) => { bg.fillStyle = 'rgba(30,18,8,0.85)'; bg.fillText(t, toX(x) + dx + 1, toY(z) + dy + 1); bg.fillStyle = '#fbe9c4'; bg.fillText(t, toX(x) + dx, toY(z) + dy); };
       label('Maha Thupa', STUPA.x, STUPA.z, -26); label('Bodhi Tree', BODHI.x, BODHI.z);
-      label('Monastery', MONASTERY.x, MONASTERY.z - 95); label('Village', VILLAGE.x, VILLAGE.z); label('Market', MARKET.x, MARKET.z, 18);
+      label('Monastery', MONASTERY.x, MONASTERY.z - 95); label('Village', VILLAGE.x, VILLAGE.z, 24, 18); label('Market', MARKET.x, MARKET.z, -10, -34);
       label('Tisa Wewa', RESERVOIR.x, RESERVOIR.z, 4); label('Paddy Fields', (PADDY.x0 + PADDY.x1) / 2, (PADDY.z0 + PADDY.z1) / 2, 4);
-      label('Hill Shrine', HILL_STUPA.x, HILL_STUPA.z); label('Royal Garden', ROYAL_GARDEN.x, ROYAL_GARDEN.z, 18); label('Stone Pond', POND.x, POND.z, 18);
+      label('Hill Shrine', HILL_STUPA.x, HILL_STUPA.z); label('Royal Garden', ROYAL_GARDEN.x, ROYAL_GARDEN.z, 20, 26); label('Stone Pond', POND.x, POND.z, 24, 22);
       label('Western Forest', -300, 60, 0);
       bg.font = '700 18px Cinzel, Georgia, serif'; bg.fillStyle = '#fbe9c4'; bg.fillText('N', S - 26, 30); bg.fillText('↑', S - 26, 50);
       this.mapBase = base;

@@ -75,13 +75,25 @@ Movement and camera work at the same time with multi-touch.
 - **Water**: one shader for all water. It reflects the sky, uses fresnel and
   colours by depth from the terrain heightmap. It also has shore foam, flowing
   normals in the stream and canal, and ripples when you touch it.
-- **Characters**: GPU-skinned humanoids generated in code, with realistic
-  proportions and anime-painted faces that blink. Clothing follows the period:
-  wrapped lower cloth, upper cloth (uttariya), monastic robes, jewellery and top
-  knots. Animations are procedural:
-  - player: idle, walk, run, jump, airborne, land, turning lean, swim, interact
-  - NPC work: pounding rice, transplanting, sweeping, meditation, drawing water,
-    carrying a pole, selling, talking, praying
+- **Characters**: smooth, sculpted bodies. Each body is built from overlapping
+  anatomical shapes, combined with signed-distance fields and meshed into one
+  continuous skinned surface. Heads have a modelled nose, lips, brow and eye
+  sockets, with separate eyeballs, lashes and brows. Hands have fingers. Shading
+  is toon-style with a soft rim light.
+- **Clothing**: garments are fitted to each body by shrink-wrapping, with folds,
+  pleats and woven borders. Skin under clothes is removed so it never pokes
+  through. Men wear tunics or vests, wrapped lower cloths, sashes and draped
+  shawls (uttariya). Women wear blouses with shawls and ankle-length wraps. Monks
+  wear robes with the right shoulder bare and a paddy-field panel pattern. There
+  are also fitted hair styles (top knot, bun with jasmine, turban), gold
+  jewellery and sandals.
+- **Animation**: walking and running use two-bone leg IK, so feet plant on the
+  ground without sliding. Steps include heel strike, toe-off and a flight phase
+  when running. Cadence and stride follow speed, and pelvis height comes from the
+  legs' reach. Arms counter-swing, the body leans into turns, and there are
+  idle breathing, jump, landing and swimming poses. NPC work poses: pounding
+  rice, transplanting, sweeping, meditation, drawing water, carrying a pole,
+  selling, talking and praying.
 - **NPCs**: 19 people. They include monks walking clockwise around the stupa, a
   meditating elder, a novice sweeping, villagers, merchants, farmers, a pole
   carrier and a traveller. Each has short lines of dialogue. Walkers stop when you
@@ -101,7 +113,9 @@ Movement and camera work at the same time with multi-touch.
   Volumes are adjustable and audio can be muted.
 - **UI**: loading screen, cinematic main menu, settings, controls, about,
   credits, pause menu, location indicator, compass, interaction prompts,
-  information cards, dialogue box and world map.
+  information cards, dialogue box and world map. A **rotating mini map** shows
+  nearby people, animals and points of interest, with pointers to distant
+  landmarks. Click or tap it to open the full map.
 - **Mobile**: detects touch devices, shows a dedicated control layout that
   respects safe areas and notches, suggests landscape (portrait still works),
   and blocks page scrolling and zoom gestures.
@@ -138,7 +152,10 @@ src/
       Landscape.ts        bund, sluice, canal, paddy, bridges, royal garden, hill shrine, rocks
   physics/Collision.ts    kinematic collision world (prisms, step-up, ground, camera raycast)
   player/
-    Character.ts          skinned procedural humanoid + animation system + props
+    sdf.ts                signed-distance primitives, surface-nets mesher, shrink-wrap rays
+    Anatomy.ts            skeleton proportions, sculpted bodies/heads/hands, skin weights
+    Wardrobe.ts           fitted garments (wraps, tunics, blouses, robes, shawls, sashes)
+    Character.ts          character assembly, eyes/hair/jewellery, IK animation, props
     Player.ts             character controller
     CameraRig.ts          third/first-person camera with collision
   input/Input.ts          keyboard/mouse + multi-touch joystick/buttons
@@ -193,8 +210,11 @@ Settings.
 ## Known limitations / ideas for later
 
 - Characters and buildings are generated in code rather than made by an artist.
-  They are stylised and fairly simple up close.
-- Animations are procedural, not motion-captured.
+  The bodies are smooth and dressed, but faces stay simple, and hair is a fitted
+  cap rather than individual strands.
+- Animation is procedural, using IK for the legs, not motion capture.
+- Character meshes are about 18k triangles each on Low and ~48k on High. Only
+  NPCs within the quality's visibility range are drawn.
 - Trees use a quality-dependent number of variants. A full tree-density change
   needs a page reload after switching presets.
 - There is no save system. Exploration always starts at the village.

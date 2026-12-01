@@ -149,7 +149,7 @@ const CONTROLS_HTML = `
 <tr><td>Run</td><td>Hold <kbd>Shift</kbd></td></tr>
 <tr><td>Jump</td><td><kbd>Space</kbd></td></tr>
 <tr><td>Interact / talk / continue</td><td><kbd>E</kbd></td></tr>
-<tr><td>World map</td><td><kbd>M</kbd></td></tr>
+<tr><td>World map</td><td><kbd>M</kbd> or click the mini map</td></tr>
 <tr><td>First / third person camera</td><td><kbd>V</kbd></td></tr>
 <tr><td>Pause</td><td><kbd>Esc</kbd></td></tr>
 </table>
@@ -181,7 +181,7 @@ const ABOUT_HTML = `
 </ul>`;
 
 const CREDITS_HTML = `
-<p><strong>Design, code, art &amp; sound</strong><br>Created as an original browser game. All 3D models, textures, characters, animals and audio are generated procedurally in code at load time — no third-party art or sound assets are used.</p>
+<p><strong>Design, code, art &amp; sound</strong><br>Created as an original browser game. All 3D models, textures, characters, animals and audio are generated procedurally in code at load time — characters are sculpted from signed-distance fields and dressed in garments fitted to their bodies. No third-party art or sound assets are used.</p>
 <p><strong>Technology</strong><br>Three.js (MIT licence), TypeScript, Vite, Web Audio API, WebGL 2.</p>
 <p><strong>Fonts</strong><br>Cinzel, Cormorant Garamond and Inter via Google Fonts (SIL Open Font License).</p>
 <p><strong>Music</strong><br>Original generative score in a pentatonic mode with drone, plucked string, bamboo-flute voice and hand drum, synthesised live.</p>
