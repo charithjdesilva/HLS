@@ -201,16 +201,21 @@ export function buildBroadleaf(seed: number, kind: 'na' | 'kumbuk' | 'banyan' | 
     }
   }
   const leafParts: THREE.BufferGeometry[] = [];
-  const cardsPer = Math.round((kind === 'bodhi' ? 46 : 30) * detail);
+  const cardsPer = Math.round((kind === 'bodhi' ? 52 : 38) * detail);
+  const qt = new THREE.Quaternion(), zAxis = new THREE.Vector3(0, 0, 1), dirV = new THREE.Vector3(), m4 = new THREE.Matrix4();
   for (const b of blobs) {
     const g: THREE.BufferGeometry[] = [];
     for (let i = 0; i < cardsPer; i++) {
-      const s = (1.5 + rnd() * 1.1) * scale;
+      // clumps sit on the canopy shell and face outwards (fluffy, readable silhouettes)
+      const u = rnd() * Math.PI * 2, v = Math.acos(1 - 1.7 * rnd());
+      dirV.set(Math.sin(v) * Math.cos(u), Math.cos(v) * 0.75, Math.sin(v) * Math.sin(u)).normalize();
+      const rr = b.r * (0.72 + rnd() * 0.3);
+      const s = (2.6 + rnd() * 1.3) * scale * (b.r / 3.6) ** 0.5;
       const q = card(s, s, false);
-      q.rotateX(rnd() * Math.PI); q.rotateY(rnd() * Math.PI * 2); q.rotateZ(rnd() * Math.PI);
-      // place on an ellipsoid shell (denser at outer surface)
-      const u = rnd() * Math.PI * 2, v = Math.acos(2 * rnd() - 1), rr = b.r * Math.pow(rnd(), 0.35);
-      q.translate(b.c.x + Math.sin(v) * Math.cos(u) * rr, b.c.y + Math.cos(v) * rr * 0.62, b.c.z + Math.sin(v) * Math.sin(u) * rr);
+      q.rotateZ(rnd() * Math.PI * 2);
+      qt.setFromUnitVectors(zAxis, dirV);
+      m4.makeRotationFromQuaternion(qt); q.applyMatrix4(m4);
+      q.translate(b.c.x + dirV.x * rr, b.c.y + dirV.y * rr * 0.82, b.c.z + dirV.z * rr);
       g.push(q);
     }
     const m = merge(g); setNormalsFrom(m, b.c.clone().add(new THREE.Vector3(0, -b.r * 0.3, 0)), 0.88); leafParts.push(m);
@@ -395,7 +400,7 @@ export class Vegetation {
     const k = tex.uuid + tint + sway;
     let m = this.leafMats.get(k);
     if (!m) {
-      m = new THREE.MeshStandardMaterial({ map: tex, color: tint, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.82, metalness: 0 });
+      m = new THREE.MeshStandardMaterial({ map: tex, color: tint, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.82, metalness: 0, alphaToCoverage: true });
       windify(m, sway, true); this.leafMats.set(k, m);
     }
     return m;

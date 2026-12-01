@@ -264,7 +264,7 @@ export const Tex = {
       g.beginPath(); g.moveTo(0, 0); g.lineTo(0, len * 0.95); g.stroke();
       g.restore();
     };
-    const greens = kind === 'na' ? ['#3a6a2a', '#4a7c30', '#5c8c36', '#b8553a', '#cc7048'] :
+    const greens = kind === 'na' ? ['#355f26', '#43702c', '#527f32', '#638e3a', '#77a044', '#c0603e'] :
       kind === 'bodhi' ? ['#4a7e2e', '#5c9236', '#6ea43e', '#86b44c'] :
       ['#3a6a26', '#4a7c2e', '#5a8c34', '#6e9c3c', '#84ac46'];
     if (kind === 'frond' || kind === 'palmyrah') {
@@ -297,18 +297,19 @@ export const Tex = {
       for (let i = 0; i < 40; i++) { const y = (i / 40) * s; g.beginPath(); g.moveTo(s / 2, y); g.lineTo(s * 0.3, y + 10); g.moveTo(s / 2, y); g.lineTo(s * 0.7, y + 10); g.stroke(); }
       return;
     }
-    // Cluster of leaves on a card (broad canopy)
-    const count = kind === 'bodhi' ? 70 : 85;
-    // solid centre + a darker swatch in the corner used by the opaque canopy cores (uv ≈ 0.03, 0.97)
-    g.fillStyle = greens[1]; g.beginPath(); g.arc(s / 2, s / 2, s * 0.07, 0, Math.PI * 2); g.fill();
-    g.fillStyle = kind === 'bodhi' ? '#355e22' : '#2c4f1e'; g.fillRect(0, 0, 16, 16);
+    // A soft "clump" of leaves: dense, shaded centre and leafy, irregular edges (anime-style foliage)
+    g.fillStyle = kind === 'bodhi' ? '#4a7a30' : kind === 'na' ? '#43702c' : '#466f2a'; g.fillRect(0, 0, 16, 16); // swatch used by canopy cores
+    const cx0 = s / 2, cy0 = s / 2, R = s * 0.4;
+    const count = kind === 'bodhi' ? 150 : 170;
     for (let i = 0; i < count; i++) {
-      const cx = s * 0.5 + (rnd() - 0.5) * s * 0.7, cy = s * 0.5 + (rnd() - 0.5) * s * 0.7;
-      const len = s * (kind === 'bodhi' ? 0.17 : 0.15) * (0.7 + rnd() * 0.5);
-      drawLeaf(cx, cy, len, len * (kind === 'bodhi' ? 0.55 : 0.32), rnd() * Math.PI * 2, greens[Math.floor(rnd() * greens.length)], kind === 'bodhi' ? -0.1 : 0.2);
-      if (kind === 'bodhi') { // long drip tip characteristic of Ficus religiosa
-        g.save(); g.translate(cx, cy); g.restore();
-      }
+      const a = rnd() * Math.PI * 2, rr = R * Math.sqrt(rnd()) * (0.35 + 0.65 * (i / count));
+      const cx = cx0 + Math.cos(a) * rr, cy = cy0 + Math.sin(a) * rr * 0.92;
+      const len = s * (kind === 'bodhi' ? 0.11 : 0.095) * (0.75 + rnd() * 0.5);
+      // shade: darker towards the lower-inner part of the clump, light on the upper rim
+      const lightK = Math.min(1, Math.max(0, 0.45 + (cy0 - cy) / (R * 2.2) + rr / (R * 2.4) + (rnd() - 0.5) * 0.25));
+      const ci = Math.min(greens.length - 1, Math.floor(lightK * greens.length));
+      const ang = a + Math.PI / 2 + (rnd() - 0.5) * 1.2; // leaves fan outwards
+      drawLeaf(cx, cy, len, len * (kind === 'bodhi' ? 0.6 : 0.36), ang, greens[ci], kind === 'bodhi' ? -0.15 : 0.2);
     }
   }, { size: 256, repeat: false, bleed: true }),
   grassBlade: () => make('grassBlade', (g, s, rnd) => {

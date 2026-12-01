@@ -19,6 +19,7 @@ import { buildMonastery } from '../world/architecture/Monastery';
 import { buildVillage, VillageRefs } from '../world/architecture/Village';
 import { buildLandscape } from '../world/architecture/Landscape';
 import { CharacterModel } from '../player/Character';
+import { setAnatomyQuality } from '../player/Anatomy';
 import { Player } from '../player/Player';
 import { CameraRig } from '../player/CameraRig';
 import { Input } from '../input/Input';
@@ -119,7 +120,7 @@ export class Game {
     const step = async (p: number, t: string) => { ui.loading(p, t); await this.frame(); };
     try {
       await step(0.02, 'Waking the renderer…');
-      this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: this.q.antialias && !this.q.bloom, powerPreference: 'high-performance', stencil: false });
+      this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: !this.q.bloom, powerPreference: 'high-performance', stencil: false });
       this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
       this.renderer.toneMappingExposure = 1.05;
       this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -185,11 +186,13 @@ export class Game {
       this.input = new Input(this.canvas);
       if (this.touch) { this.input.setupTouch(document.querySelector('#touch') as HTMLElement); document.body.classList.add('touch'); }
       this.input.sensitivity = this.settings.sensitivity; this.input.invertY = this.settings.invertY;
+      setAnatomyQuality(this.q.level === 'low' ? 0 : this.q.level === 'medium' ? 1 : 2);
       const playerModel = new CharacterModel({
-        skin: '#b07a52', height: 1.75, eye: '#2a1a10',
-        lower: { color: '#f2ead8', length: 'shin', pattern: 'border', accent: '#9c3a22' },
-        upper: { kind: 'shawl', color: '#b4532c', accent: '#e0b050' },
-        sash: '#6a3a1c', hair: { style: 'topknot', color: '#140e0a', cloth: '#b4532c' }, gold: true, sandals: true, build: 1.0,
+        skin: '#b5835a', height: 1.75, eye: '#4a2a14',
+        lower: { color: '#efe7d6', length: 'shin', pattern: 'border', accent: '#8e2f1e' },
+        upper: { kind: 'tunic', color: '#2e4a6b', accent: '#d8b058' },
+        drape: { color: '#b85a2e', accent: '#e8c060' },
+        sash: '#7a2a1c', hair: { style: 'topknot', color: '#17100b', cloth: '#a83a22' }, gold: true, sandals: true, build: 1.0,
       });
       this.scene.add(playerModel.root);
       this.player = new Player(this.world, playerModel);
@@ -209,6 +212,8 @@ export class Game {
       this.wildlife.onCall = (k, p) => this.audio.animalCall(k, p);
       this.scene.add(this.wildlife.group);
 
+      await step(0.93, 'Drawing the map…');
+      this.miniBase = this.buildMapBase(this.q.level === 'low' ? 640 : 900);
       await step(0.95, 'Preparing the light…');
       this.buildMarkers();
       this.setupPost();
@@ -239,7 +244,7 @@ export class Game {
   private setupPost() {
     if (!this.q.bloom) { this.composer = undefined; return; }
     const size = this.renderer.getDrawingBufferSize(new THREE.Vector2());
-    const rt = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: this.q.level === 'high' ? 4 : 0 });
+    const rt = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: 4 });
     this.composer = new EffectComposer(this.renderer, rt);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
     // guard: a single NaN pixel would otherwise be smeared across the screen by bloom
@@ -476,6 +481,43 @@ export class Game {
     this.ui.compass(yawDeg, pois);
   }
 
+  /** Paint the world map base image once (north up). Used by the mini map and the full map. */
+  private buildMapBase(size: number) {
+    const base = document.createElement('canvas'); base.width = base.height = size;
+    const bg = base.getContext('2d')!;
+    const img = bg.createImageData(size, size);
+    const half = 560, scale = size / (half * 2);
+    for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
+      const x = i / scale - half, z = j / scale - half;
+      const h = this.hf.height(x, z), wl = this.hf.waterLevel(x, z);
+      let r: number, gg: number, b: number;
+      if (wl > h + 0.05) { const dpt = Math.min(1, (wl - h) / 4); r = 92 - dpt * 40; gg = 146 - dpt * 40; b = 160 - dpt * 20; }
+      else {
+        const fd = forestDensity(x, z), shade = clamp(0.8 + (h - 5) * 0.011, 0.65, 1.25);
+        r = (176 - fd * 92) * shade; gg = (182 - fd * 58) * shade; b = (112 - fd * 52) * shade;
+        const path = Math.max(this.hf.maskSample(this.hf.dirt, x, z), this.hf.maskSample(this.hf.stone, x, z)) / 255;
+        const sand = this.hf.maskSample(this.hf.sand, x, z) / 255;
+        r += (226 - r) * sand * 0.55; gg += (214 - gg) * sand * 0.55; b += (176 - b) * sand * 0.55;
+        r += (214 - r) * path * 0.8; gg += (180 - gg) * path * 0.8; b += (128 - b) * path * 0.8;
+        if (this.hf.maskSample(this.hf.mud, x, z) > 128) { r = 164; gg = 172; b = 86; }
+      }
+      const k = (j * size + i) * 4; img.data[k] = r; img.data[k + 1] = gg; img.data[k + 2] = b; img.data[k + 3] = 255;
+    }
+    bg.putImageData(img, 0, 0);
+    // building footprints and landmarks
+    const toX = (x: number) => (x + half) * scale, toY = (z: number) => (z + half) * scale;
+    bg.fillStyle = 'rgba(120,78,46,0.9)';
+    for (const h of this.village.houses) { bg.save(); bg.translate(toX(h.pos.x), toY(h.pos.z)); bg.rotate(-h.rot); bg.fillRect(-3.6 * scale, -3.6 * scale, 7.2 * scale, 7.2 * scale); bg.restore(); }
+    bg.fillStyle = '#f4efe4'; bg.strokeStyle = 'rgba(80,60,40,0.6)'; bg.lineWidth = Math.max(1, scale);
+    bg.fillRect(toX(STUPA.x - STUPA.terrace / 2), toY(STUPA.z - STUPA.terrace / 2), STUPA.terrace * scale, STUPA.terrace * scale);
+    bg.fillStyle = '#ffffff'; bg.beginPath(); bg.arc(toX(STUPA.x), toY(STUPA.z), STUPA.baseR * scale, 0, 7); bg.fill(); bg.stroke();
+    bg.beginPath(); bg.arc(toX(HILL_STUPA.x), toY(HILL_STUPA.z), 5.5 * scale, 0, 7); bg.fill(); bg.stroke();
+    bg.fillStyle = 'rgba(150,140,124,0.95)';
+    for (const [x, z, w, d] of [[BODHI.x, BODHI.z, 22, 22], [92, -150, 13, 17], [-105, -275, 24, 18]] as [number, number, number, number][]) bg.fillRect(toX(x - w / 2), toY(z - d / 2), w * scale, d * scale);
+    bg.fillStyle = '#3d7a2c'; bg.beginPath(); bg.arc(toX(BODHI.x), toY(BODHI.z), 6 * scale, 0, 7); bg.fill();
+    return base;
+  }
+
   private drawMap() {
     const cv = document.querySelector('#map-canvas') as HTMLCanvasElement;
     const g = cv.getContext('2d')!;
@@ -484,38 +526,15 @@ export class Game {
     if (!this.mapBase) {
       const base = document.createElement('canvas'); base.width = base.height = S;
       const bg = base.getContext('2d')!;
-      const img = bg.createImageData(S, S);
-      for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
-        const x = i / scale - half, z = j / scale - half;
-        const h = this.hf.height(x, z), wl = this.hf.waterLevel(x, z);
-        let r: number, gg: number, b: number;
-        if (wl > h + 0.05) { r = 70; gg = 120; b = 140; }
-        else {
-          const fd = forestDensity(x, z), shade = clamp(0.75 + (h - 5) * 0.012, 0.6, 1.25);
-          r = (196 - fd * 70) * shade; gg = (184 - fd * 40) * shade; b = (136 - fd * 50) * shade;
-          const path = Math.max(this.hf.maskSample(this.hf.dirt, x, z), this.hf.maskSample(this.hf.stone, x, z)) / 255;
-          r += (220 - r) * path * 0.7; gg += (196 - gg) * path * 0.7; b += (150 - b) * path * 0.7;
-          if (this.hf.maskSample(this.hf.mud, x, z) > 128) { r = 150; gg = 168; b = 90; }
-        }
-        const k = (j * S + i) * 4; img.data[k] = r; img.data[k + 1] = gg; img.data[k + 2] = b; img.data[k + 3] = 255;
-      }
-      bg.putImageData(img, 0, 0);
-      // parchment vignette
+      bg.drawImage(this.miniBase!, 0, 0, S, S);
       const vg = bg.createRadialGradient(S / 2, S / 2, S * 0.3, S / 2, S / 2, S * 0.72); vg.addColorStop(0, 'rgba(60,40,20,0)'); vg.addColorStop(1, 'rgba(40,24,10,0.65)');
       bg.fillStyle = vg; bg.fillRect(0, 0, S, S);
       bg.font = '600 15px Cinzel, Georgia, serif'; bg.textAlign = 'center';
       const label = (t: string, x: number, z: number, dy = -12) => { bg.fillStyle = 'rgba(30,18,8,0.85)'; bg.fillText(t, toX(x) + 1, toY(z) + dy + 1); bg.fillStyle = '#fbe9c4'; bg.fillText(t, toX(x), toY(z) + dy); };
-      const dot = (x: number, z: number, c = '#fff') => { bg.fillStyle = c; bg.beginPath(); bg.arc(toX(x), toY(z), 4, 0, 7); bg.fill(); };
-      dot(STUPA.x, STUPA.z); label('Maha Thupa', STUPA.x, STUPA.z);
-      dot(BODHI.x, BODHI.z, '#9fd07a'); label('Bodhi Tree', BODHI.x, BODHI.z);
-      label('Monastery', MONASTERY.x, MONASTERY.z - 90);
-      dot(VILLAGE.x, VILLAGE.z, '#e8b070'); label('Village', VILLAGE.x, VILLAGE.z);
-      dot(MARKET.x, MARKET.z, '#e8b070'); label('Market', MARKET.x, MARKET.z, 18);
-      label('Tisa Wewa', RESERVOIR.x, RESERVOIR.z, 4);
-      label('Paddy Fields', (PADDY.x0 + PADDY.x1) / 2, (PADDY.z0 + PADDY.z1) / 2, 4);
-      dot(HILL_STUPA.x, HILL_STUPA.z); label('Hill Shrine', HILL_STUPA.x, HILL_STUPA.z);
-      dot(ROYAL_GARDEN.x, ROYAL_GARDEN.z, '#f0a0c0'); label('Royal Garden', ROYAL_GARDEN.x, ROYAL_GARDEN.z, 18);
-      dot(POND.x, POND.z, '#8ad'); label('Stone Pond', POND.x, POND.z, 18);
+      label('Maha Thupa', STUPA.x, STUPA.z, -26); label('Bodhi Tree', BODHI.x, BODHI.z);
+      label('Monastery', MONASTERY.x, MONASTERY.z - 95); label('Village', VILLAGE.x, VILLAGE.z); label('Market', MARKET.x, MARKET.z, 18);
+      label('Tisa Wewa', RESERVOIR.x, RESERVOIR.z, 4); label('Paddy Fields', (PADDY.x0 + PADDY.x1) / 2, (PADDY.z0 + PADDY.z1) / 2, 4);
+      label('Hill Shrine', HILL_STUPA.x, HILL_STUPA.z); label('Royal Garden', ROYAL_GARDEN.x, ROYAL_GARDEN.z, 18); label('Stone Pond', POND.x, POND.z, 18);
       label('Western Forest', -300, 60, 0);
       bg.font = '700 18px Cinzel, Georgia, serif'; bg.fillStyle = '#fbe9c4'; bg.fillText('N', S - 26, 30); bg.fillText('↑', S - 26, 50);
       this.mapBase = base;
@@ -526,6 +545,75 @@ export class Game {
     g.fillStyle = '#ff5a3a'; g.strokeStyle = '#fff'; g.lineWidth = 2;
     g.beginPath(); g.moveTo(0, -11); g.lineTo(7, 8); g.lineTo(0, 4); g.lineTo(-7, 8); g.closePath(); g.fill(); g.stroke();
     g.restore();
+  }
+
+  private miniBase?: HTMLCanvasElement;
+  private miniT = 0;
+  /** Rotating mini map: camera forward is up; shows nearby people, animals and points of interest. */
+  private drawMiniMap(dt: number) {
+    this.miniT -= dt;
+    if (this.miniT > 0 || !this.miniBase) return;
+    this.miniT = 1 / 20;
+    const cv = document.querySelector('#minimap-canvas') as HTMLCanvasElement;
+    const g = cv.getContext('2d')!;
+    const S = cv.width, R = S / 2;
+    const half = 560, bs = this.miniBase.width / (half * 2);      // base px per metre
+    const k = 0.95;                                              // minimap px per metre (~115 m radius)
+    const p = this.player.pos;
+    const heading = -this.cam.yaw;                               // 0 = facing north
+    g.save();
+    g.clearRect(0, 0, S, S);
+    g.beginPath(); g.arc(R, R, R, 0, Math.PI * 2); g.clip();
+    g.fillStyle = '#26361e'; g.fillRect(0, 0, S, S);
+    g.translate(R, R); g.rotate(-heading);
+    const sc = k / bs;
+    g.drawImage(this.miniBase, -(p.x + half) * bs * sc, -(p.z + half) * bs * sc, this.miniBase.width * sc, this.miniBase.height * sc);
+    const W = (x: number, z: number): [number, number] => [(x - p.x) * k, (z - p.z) * k];
+    // points of interest (gold), people (warm), animals (grey)
+    for (const it of this.interactables) {
+      if (it.id.startsWith('door')) continue;
+      const [x, y] = W(it.pos.x, it.pos.z); if (x * x + y * y > R * R) continue;
+      g.fillStyle = 'rgba(255,214,120,0.95)'; g.beginPath(); g.arc(x, y, 2.6, 0, 7); g.fill();
+    }
+    for (const n of this.npcs) {
+      const [x, y] = W(n.pos.x, n.pos.z); if (x * x + y * y > R * R) continue;
+      g.fillStyle = '#ffe9c4'; g.strokeStyle = 'rgba(60,30,10,0.9)'; g.lineWidth = 1.2; g.beginPath(); g.arc(x, y, 3.2, 0, 7); g.fill(); g.stroke();
+    }
+    for (const a of this.wildlife.animals) {
+      if (a.kind === 'egret' || a.kind === 'monkey') continue;
+      const [x, y] = W(a.pos.x, a.pos.z); if (x * x + y * y > R * R) continue;
+      g.fillStyle = a.kind === 'elephant' ? '#c8c0b8' : '#d8b080'; g.beginPath(); g.arc(x, y, a.kind === 'elephant' ? 3.6 : 2.2, 0, 7); g.fill();
+    }
+    // distant landmark pointers on the rim
+    const rimMark = (x: number, z: number, label: string) => {
+      const [dx, dy] = W(x, z), d = Math.hypot(dx, dy);
+      if (d < R - 10) return;
+      const ux = dx / d, uy = dy / d;
+      g.save(); g.translate(ux * (R - 11), uy * (R - 11)); g.rotate(heading);
+      g.fillStyle = 'rgba(20,12,6,0.75)'; g.beginPath(); g.arc(0, 0, 8, 0, 7); g.fill();
+      g.fillStyle = '#ffe6a8'; g.font = '700 10px Inter, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(label, 0, 0.5);
+      g.restore();
+    };
+    rimMark(STUPA.x, STUPA.z, '△'); rimMark(VILLAGE.x, VILLAGE.z, '⌂'); rimMark(RESERVOIR.x - 80, RESERVOIR.z, '≈');
+    // north marker
+    g.save(); g.translate(0, 0);
+    const nx = 0, ny = -(R - 11);
+    g.translate(nx, ny); g.rotate(heading);
+    g.fillStyle = '#b8302a'; g.beginPath(); g.arc(0, 0, 8, 0, 7); g.fill();
+    g.fillStyle = '#fff'; g.font = '700 10px Inter, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('N', 0, 0.5);
+    g.restore();
+    g.restore();
+    // player arrow (fixed, pointing up) + view cone
+    g.save(); g.translate(R, R);
+    const rel = Math.PI - this.player.yaw + this.cam.yaw; // player facing relative to camera forward
+    g.fillStyle = 'rgba(255,240,200,0.14)'; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, R * 0.55, -Math.PI / 2 - 0.55, -Math.PI / 2 + 0.55); g.closePath(); g.fill();
+    g.rotate(rel);
+    g.fillStyle = '#ff5a3a'; g.strokeStyle = '#fff'; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(0, -9); g.lineTo(6, 7); g.lineTo(0, 3.5); g.lineTo(-6, 7); g.closePath(); g.fill(); g.stroke();
+    g.restore();
+    // vignette rim
+    const vg = g.createRadialGradient(R, R, R * 0.7, R, R, R); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(10,6,2,0.45)');
+    g.fillStyle = vg; g.beginPath(); g.arc(R, R, R, 0, 7); g.fill();
   }
 
   // ---------- menu camera ----------
@@ -577,6 +665,7 @@ export class Game {
       this.updateInteraction();
       this.updateRegion(dt);
       this.updateCompass();
+      this.drawMiniMap(rawDt);
       if (this.mapOpen) this.drawMap();
       this.boundaryMsgT -= dt;
     } else if (this.mode === 'menu') {
