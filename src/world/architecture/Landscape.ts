@@ -120,7 +120,7 @@ export function buildLandscape(ctx: BuildContext, water: WaterSystem): Landscape
     hole.position.set(ox - Math.sin(orot) * 0.68, hf.canalLevels[0] + 0.3, oz - Math.cos(orot) * 0.68); hole.rotation.y = orot; ctx.group.add(hole);
     ctx.sounds.push({ kind: 'stream', pos: new THREE.Vector3(ox, 5, oz), radius: 30, gain: 1.0 });
   }
-  const canal = water.addRibbon(CANAL, hf.canalLevels, 1.7, canalMat);
+  const canal = water.addRibbon(CANAL, hf.canalLevels, 3.0, canalMat);
   ctx.interact({ id: 'canal', pos: new THREE.Vector3(CANAL[20][0], hf.canalLevels[20] + 0.6, CANAL[20][1]), radius: 4, prompt: 'Examine the canal', action: () => ctx.showLore('canal') });
   ctx.sounds.push({ kind: 'stream', pos: new THREE.Vector3(CANAL[30][0], 4.5, CANAL[30][1]), radius: 22, gain: 0.6 });
 
@@ -173,13 +173,13 @@ export function buildLandscape(ctx: BuildContext, water: WaterSystem): Landscape
   water.addRibbon(STREAM, hf.streamLevels, 3.4, streamMat);
   for (let i = 10; i < STREAM.length; i += 22) ctx.sounds.push({ kind: 'stream', pos: new THREE.Vector3(STREAM[i][0], hf.streamLevels[i], STREAM[i][1]), radius: 28, gain: 0.7 });
   const bridged: [number, number][] = [];
-  for (const [chan, levelAt, rise] of [[STREAM, (x: number, z: number) => hf.streamLevelAt(x, z), 1.0], [CANAL, (x: number, z: number) => hf.canalLevelAt(x, z), 0.35]] as const)
+  for (const [chan, levelAt, rise, qd] of [[STREAM, (x: number, z: number) => hf.streamLevelAt(x, z), 1.0, 4.5], [CANAL, (x: number, z: number) => hf.canalLevelAt(x, z), 0.35, 2.0]] as const)
   for (const path of PATHS) {
     for (let i = 1; i < path.pts.length - 1; i++) {
       const [x, z] = path.pts[i];
-      const q = hf.channelQuery(chan as any, x, z, 2.0);
+      const q = hf.channelQuery(chan as any, x, z, qd);
       if (!q || bridged.some(([bx, bz]) => Math.hypot(bx - x, bz - z) < 20)) continue;
-      const lvl0 = levelAt(x, z);
+      const lvl0 = chan === STREAM ? hf.streamLevels[q.idx] : levelAt(x, z);
       if (lvl0 === null) continue;
       bridged.push([x, z]);
       const lvl = lvl0 + (rise - 1.0);

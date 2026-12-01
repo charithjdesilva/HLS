@@ -148,12 +148,12 @@ export class Heightfield {
       h = Math.min(h, prof);
     }
     // Canal with levees
-    const c = this.channelQuery(CANAL, x, z, 10);
+    const c = this.channelQuery(CANAL, x, z, 11);
     if (c) {
       const lvl = this.canalLevels[c.idx] * (1 - c.t) + this.canalLevels[Math.min(c.idx + 1, CANAL.length - 1)] * c.t;
-      if (c.d < 1.6) h = lvl - 0.9;
-      else if (c.d < 4.5) h = Math.max(lerp(lvl - 0.9, lvl + 0.45, smoothstep(1.6, 2.6, c.d)), lerp(lvl + 0.45, h, smoothstep(2.8, 4.5, c.d)));
-      else h = Math.max(h, lerp(lvl + 0.45, h, smoothstep(4.5, 10, c.d)));
+      if (c.d < 2.9) h = lvl - 0.75;
+      else if (c.d < 6) h = Math.max(lerp(lvl - 0.75, lvl + 0.2, smoothstep(2.9, 3.9, c.d)), lerp(lvl + 0.2, h, smoothstep(4.2, 6, c.d)));
+      else h = Math.max(h, lerp(lvl + 0.2, h, smoothstep(6, 11, c.d)));
     }
     return h;
   }
@@ -253,7 +253,7 @@ export class Heightfield {
     return this.streamLevels[s.idx] * (1 - s.t) + this.streamLevels[Math.min(s.idx + 1, STREAM.length - 1)] * s.t;
   }
   canalLevelAt(x: number, z: number): number | null {
-    const s = this.channelQuery(CANAL, x, z, 1.7);
+    const s = this.channelQuery(CANAL, x, z, 2.8);
     if (!s) return null;
     return this.canalLevels[s.idx] * (1 - s.t) + this.canalLevels[Math.min(s.idx + 1, CANAL.length - 1)] * s.t;
   }

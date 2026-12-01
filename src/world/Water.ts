@@ -91,7 +91,7 @@ export class WaterSystem {
   makeMaterial(opts: { shallow: string; deep: string; depthScale: number; foam?: number; flow?: number; opacity?: number; murk?: number; refl?: number }) {
     const u = this.sky.uniforms;
     const mat = new THREE.ShaderMaterial({
-      vertexShader: vert, fragmentShader: frag, transparent: true, depthWrite: false, fog: true,
+      vertexShader: vert, fragmentShader: frag, transparent: true, depthWrite: false, fog: true, side: THREE.DoubleSide,
       uniforms: {
         ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
         uSunDir: u.uSunDir, uZenith: u.uZenith, uHorizon: u.uHorizon, uGlow: u.uGlow, uSunColor: u.uSunColor, uTime: u.uTime, uCloudCover: u.uCloudCover,

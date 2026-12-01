@@ -59,7 +59,7 @@ export const PATHS: PathDef[] = [
   // Monastery -> western forest -> hill stupa
   { pts: smoothPolyline([[-62, -150], [-130, -160], [-200, -150], [-260, -128], [-300, -112]], 8), width: 3.2, kind: 'dirt' },
   // Market -> western forest loop
-  { pts: smoothPolyline([[-92, 118], [-150, 90], [-200, 30], [-215, -60], [-200, -150]], 8), width: 3, kind: 'dirt' },
+  { pts: smoothPolyline([[-92, 118], [-150, 96], [-215, 92], [-262, 40], [-250, -30], [-215, -90], [-200, -150]], 10), width: 3, kind: 'dirt' },
 ];
 
 // Stream from the western hills, under the forest path, out to the south-east.
@@ -88,6 +88,8 @@ export const REGIONS: Region[] = [
   { name: 'Tisa Wewa Reservoir', x: RESERVOIR.x, z: RESERVOIR.z, r: 170, priority: 2 },
   { name: 'Bisokotuwa Sluice', x: SLUICE.x, z: SLUICE.z, r: 18, priority: 7 },
   { name: 'Village Market', x: MARKET.x, z: MARKET.z, r: 30, priority: 6 },
+  { name: 'Irrigation Canal', x: 118, z: 55, r: 34, priority: 4 },
+  { name: 'Forest Stream', x: -230, z: 60, r: 45, priority: 4 },
   { name: 'Kumbukgama Village', x: VILLAGE.x, z: VILLAGE.z, r: 100, priority: 3 },
   { name: 'Paddy Fields', x: 127, z: 178, r: 105, priority: 3 },
   { name: 'Hill Shrine', x: HILL_STUPA.x, z: HILL_STUPA.z, r: 50, priority: 5 },

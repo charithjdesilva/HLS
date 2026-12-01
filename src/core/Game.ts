@@ -161,7 +161,7 @@ export class Game {
       batch.build(group);
       mergeStatic(group);
       // keep vegetation off the channel water
-      for (let i = 0; i < CANAL.length; i += 2) excl.circle(CANAL[i][0], CANAL[i][1], 4);
+      for (let i = 0; i < CANAL.length; i += 2) excl.circle(CANAL[i][0], CANAL[i][1], 5.5);
 
       await step(0.62, 'Growing the forest…');
       this.veg = new Vegetation(this.hf, this.world, excl, this.q.vegetation);
@@ -587,6 +587,7 @@ export class Game {
         const d = n.pos.distanceTo(camPos);
         const vis = d < this.q.npcDistance;
         n.model.root.visible = vis;
+        n.model.setShadow(d < (this.q.level === 'low' ? 22 : 40));
         if (vis || n.def.beh.kind === 'path') n.update(d < 45 ? dt : dt, this.player.pos, d < 40);
       }
       this.wildlife.update(dt, t, this.player.pos, this.sky.isNight);

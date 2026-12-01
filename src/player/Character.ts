@@ -729,6 +729,13 @@ export class CharacterModel {
   }
 
   setVisible(v: boolean) { this.root.visible = v; }
+  private shadowOn = true;
+  /** Toggle shadow casting (distance-based LOD for NPCs). */
+  setShadow(on: boolean) {
+    if (on === this.shadowOn) return;
+    this.shadowOn = on;
+    this.root.traverse((o) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).castShadow = on; });
+  }
 }
 
 // ---------------- Props ----------------
