@@ -88,7 +88,7 @@ export const REGIONS: Region[] = [
   { name: 'Tisa Wewa Reservoir', x: RESERVOIR.x, z: RESERVOIR.z, r: 170, priority: 2 },
   { name: 'Bisokotuwa Sluice', x: SLUICE.x, z: SLUICE.z, r: 18, priority: 7 },
   { name: 'Village Market', x: MARKET.x, z: MARKET.z, r: 30, priority: 6 },
-  { name: 'Weligama Village', x: VILLAGE.x, z: VILLAGE.z, r: 100, priority: 3 },
+  { name: 'Kumbukgama Village', x: VILLAGE.x, z: VILLAGE.z, r: 100, priority: 3 },
   { name: 'Paddy Fields', x: 127, z: 178, r: 105, priority: 3 },
   { name: 'Hill Shrine', x: HILL_STUPA.x, z: HILL_STUPA.z, r: 50, priority: 5 },
   { name: 'Forest Path', x: 0, z: 0, r: 110, priority: 1 },

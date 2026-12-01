@@ -64,6 +64,16 @@ void main(){
     float fade = smoothstep(0.0, 0.2, dir.y);
     col = mix(col, cloud, c * fade * 0.92);
   }
+  // stars when the sun is down
+  float night = smoothstep(0.02, -0.12, uSunDir.y);
+  if (night > 0.0 && dir.y > 0.0) {
+    vec3 sd = dir * 300.0;
+    vec3 cell = floor(sd);
+    float h = fract(sin(dot(cell, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+    vec3 fp = fract(sd) - 0.5;
+    float star = step(0.985, h) * smoothstep(0.2, 0.0, length(fp)) * (0.6 + 0.4 * sin(uTime * 2.0 + h * 50.0));
+    col += vec3(0.9, 0.95, 1.0) * star * night * smoothstep(0.0, 0.2, dir.y) * 2.0;
+  }
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -87,6 +97,7 @@ export class SkySystem {
   timeFlow = false;           // whether time advances
   dayLengthMinutes = 24;      // real minutes per in-game day when flowing
   fog: THREE.Fog;
+  baseFog = new THREE.Color();
   sunDir = new THREE.Vector3();
   private shadowTarget = new THREE.Object3D();
 
@@ -142,9 +153,9 @@ export class SkySystem {
     const golden = smoothstep(0.45, 0.06, e) * smoothstep(-0.08, 0.04, e);
     const night = smoothstep(0.02, -0.15, e);
 
-    const zenith = new THREE.Color().setRGB(0.03, 0.12, 0.45).lerp(new THREE.Color(0.07, 0.11, 0.33), golden * 0.6).lerp(new THREE.Color(0.03, 0.05, 0.12), night);
-    const horizon = new THREE.Color().setRGB(0.36, 0.52, 0.76).lerp(new THREE.Color(0.95, 0.52, 0.26), golden).lerp(new THREE.Color(0.10, 0.10, 0.18), night);
-    const glow = new THREE.Color().setRGB(1.0, 0.92, 0.7).lerp(new THREE.Color(1.0, 0.5, 0.2), golden);
+    const zenith = new THREE.Color().setRGB(0.03, 0.12, 0.45).lerp(new THREE.Color(0.04, 0.14, 0.4), golden * 0.6).lerp(new THREE.Color(0.03, 0.05, 0.12), night);
+    const horizon = new THREE.Color().setRGB(0.36, 0.52, 0.76).lerp(new THREE.Color(1.0, 0.6, 0.26), golden).lerp(new THREE.Color(0.10, 0.10, 0.18), night);
+    const glow = new THREE.Color().setRGB(1.0, 0.92, 0.7).lerp(new THREE.Color(1.0, 0.58, 0.22), golden);
     const sunCol = new THREE.Color().setRGB(1.0, 0.96, 0.88).lerp(new THREE.Color(1.0, 0.62, 0.32), golden).lerp(new THREE.Color(0.9, 0.35, 0.2), smoothstep(0.1, -0.02, e));
     this.uniforms.uZenith.value.copy(zenith);
     this.uniforms.uHorizon.value.copy(horizon);
@@ -160,7 +171,7 @@ export class SkySystem {
     this.ambient.color.copy(horizon);
 
     const fogCol = horizon.clone().lerp(zenith, 0.22);
-    this.fog.color.copy(fogCol);
+    this.fog.color.copy(fogCol); this.baseFog.copy(fogCol);
     this.fog.near = lerp(60, 160, day) - golden * 20;
     this.fog.far = lerp(500, 1500, day) - golden * 250;
   }

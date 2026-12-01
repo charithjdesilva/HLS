@@ -2,6 +2,7 @@
 // animation system (idle / walk / run / jump / land / interact + NPC activities).
 // Proportions are realistic (≈7.3 heads tall); faces are painted in an anime style.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { faceTexture, Tex } from '../render/textures';
 import { clamp, damp, smoothstep, lerp } from '../core/noise';
 import { fixNormals } from '../world/architecture/Kit';
@@ -175,6 +176,8 @@ export class CharacterModel {
   private faceOpen!: THREE.Texture;
   private faceClosed!: THREE.Texture;
   lookYaw = 0;          // head look offset
+  private headAcc = new Map<THREE.Material, THREE.BufferGeometry[]>();
+  private accHead(g: THREE.BufferGeometry, m: THREE.Material) { let a = this.headAcc.get(m); if (!a) { a = []; this.headAcc.set(m, a); } a.push(g.index ? g.toNonIndexed() : g); }
 
   constructor(look: CharacterLook) {
     this.look = look;
@@ -294,21 +297,29 @@ export class CharacterModel {
     headBone.add(this.headMesh);
     // ears
     for (const sx of [1, -1]) {
-      const e = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), skinM);
-      e.scale.set(0.45, 1, 0.8); e.position.set(sx * 0.084, 0.07, 0.0); headBone.add(e);
+      const e = new THREE.SphereGeometry(0.022, 8, 6); e.scale(0.45, 1, 0.8); e.translate(sx * 0.084, 0.07, 0.0);
+      this.accHead(e, skinM);
       if (L.gold) {
-        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.014, 0.004, 6, 12), mat('gold', () => new THREE.MeshStandardMaterial({ color: '#d9a640', metalness: 0.9, roughness: 0.3 })));
-        ring.position.set(sx * 0.088, 0.035, 0.0); ring.rotation.y = Math.PI / 2; headBone.add(ring);
+        const ring = new THREE.TorusGeometry(0.014, 0.004, 6, 12); ring.rotateY(Math.PI / 2); ring.translate(sx * 0.088, 0.035, 0.0);
+        this.accHead(ring, mat('gold', () => new THREE.MeshStandardMaterial({ color: '#d9a640', metalness: 0.9, roughness: 0.3 })));
       }
     }
     this.buildHair(headBone);
+    // merge rigid head attachments into one mesh per material (fewer draw calls)
+    for (const [m, list] of this.headAcc) {
+      const g = mergeGeometries(list.map((x) => { for (const k of Object.keys(x.attributes)) if (!['position', 'normal', 'uv'].includes(k)) x.deleteAttribute(k); return x; }), false);
+      if (!g) continue;
+      const mesh = new THREE.Mesh(fixNormals(g), m); mesh.castShadow = true; headBone.add(mesh);
+    }
+    this.headAcc.clear();
     this.buildClothes();
   }
 
   private buildHair(head: THREE.Bone) {
     const H = this.look.hair;
     const hairM = mat('hair' + H.color, () => new THREE.MeshStandardMaterial({ color: H.color, roughness: 0.45, metalness: 0.05 }));
-    const add = (g: THREE.BufferGeometry, m: THREE.Material = hairM) => { const mm = new THREE.Mesh(g, m); mm.castShadow = true; head.add(mm); return mm; };
+    const add = (g: THREE.BufferGeometry, m: THREE.Material = hairM) => { this.accHead(g, m); };
+    void head;
     if (H.style === 'bald') {
       const g = new THREE.SphereGeometry(0.103, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.5); g.scale(0.87, 1.12, 1.03); g.translate(0, 0.078, 0.008);
       add(g, mat('stubble', () => new THREE.MeshStandardMaterial({ color: new THREE.Color(this.look.skin).multiplyScalar(0.8), roughness: 0.7 })));

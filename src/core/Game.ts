@@ -12,6 +12,7 @@ import { SkySystem, TIME_PRESETS } from '../world/Sky';
 import { WaterSystem } from '../world/Water';
 import { Vegetation, GrassField, buildGrassMask, windUniforms } from '../world/Vegetation';
 import { Exclusions, forestDensity } from '../world/Biomes';
+import { AmbientParticles } from '../world/Particles';
 import { CollisionWorld } from '../physics/Collision';
 import { StaticBatcher } from '../world/architecture/Kit';
 import { buildMonastery } from '../world/architecture/Monastery';
@@ -43,7 +44,7 @@ const GradeShader = {
       float l = dot(c.rgb, vec3(0.299,0.587,0.114));
       c.rgb = mix(vec3(l), c.rgb, uSat);
       // filmic split-tone: warm highlights, cool-teal shadows (anime sky look)
-      c.rgb += vec3(0.03,0.012,-0.02) * uWarm * smoothstep(0.2, 1.2, l);
+      c.rgb += vec3(0.045,0.022,-0.025) * uWarm * smoothstep(0.15, 1.1, l);
       c.rgb += vec3(-0.008,0.004,0.016) * (1.0 - smoothstep(0.0, 0.35, l));
       vec2 d = vUv - 0.5; c.rgb *= 1.0 - dot(d,d) * uVignette * 1.6;
       gl_FragColor = c;
@@ -63,6 +64,7 @@ export class Game {
   terrain!: Terrain;
   veg!: Vegetation;
   grass?: GrassField;
+  particles?: AmbientParticles;
   world!: CollisionWorld;
   player!: Player;
   cam!: CameraRig;
@@ -87,6 +89,7 @@ export class Game {
   private activeNpc: NPC | null = null;
   private infoOpen = false;
   private dialogNpc: NPC | null = null;
+  private dialogCamYaw = 0;
   private mapOpen = false;
   private mapBase?: HTMLCanvasElement;
   private markers: THREE.Sprite[] = [];
@@ -171,6 +174,8 @@ export class Game {
       this.grass = new GrassField(this.hf, this.terrain.heightTex, gmask, PRESETS.high.grass, this.q.level === 'low' ? 46 : 70);
       this.grass.mesh.count = this.q.grass;
       this.scene.add(this.grass.mesh);
+      this.particles = new AmbientParticles(this.hf, this.terrain.heightTex, gmask, this.q.level === 'low' ? 120 : 320);
+      this.scene.add(this.particles.points);
       void STREAM;
 
       await step(0.82, 'Gathering the villagers…');
@@ -211,6 +216,12 @@ export class Game {
       document.addEventListener('pointerlockchange', () => { if (this.mode === 'play' && !this.input.locked && !this.touch && !this.infoOpen && !this.mapOpen && !this.dialogNpc) this.ui.clickHint(true); else this.ui.clickHint(false); });
       this.wireUI();
       // warm-up: compile shaders by rendering once from the menu camera
+      // compile from the in-game viewpoint first (play-only objects), then from the menu camera
+      this.markers.forEach((m) => m && (m.visible = true));
+      this.cam.update(0.016, [0, 0], this.player.pos, this.player.yaw, false, false);
+      this.camera.updateMatrixWorld();
+      this.renderer.compile(this.scene, this.camera);
+      if (this.composer) this.composer.render(0.016);
       this.updateMenuCamera(0);
       this.renderer.compile(this.scene, this.camera);
       await step(1, 'Ready');
@@ -339,6 +350,7 @@ export class Game {
     this.mode = 'play'; this.input.enabled = true; this.input.clear();
     if (!this.touch) this.input.requestLock();
     this.clock.getDelta();
+    this.resize();
   }
   private toMenu() {
     this.ui.show('#pause', false); this.ui.show('#hud', false); this.ui.show('#touch', false); this.ui.show('#rotate', false);
@@ -406,7 +418,13 @@ export class Game {
       if (this.infoOpen) { this.closeInfo(); return; }
       if (this.dialogNpc) { this.advanceDialog(); return; }
       if (this.mapOpen) return;
-      if (npc) { this.dialogNpc = npc; npc.lineIdx = 0; this.player.locked = true; this.player.model.interactT = 0.6; this.audio.chime(); this.advanceDialog(); return; }
+      if (npc) {
+        this.dialogNpc = npc; npc.lineIdx = 0; this.player.locked = true; this.player.model.interactT = 0.6; this.audio.chime();
+        // face each other and frame the conversation over the player's shoulder
+        this.player.yaw = Math.atan2(npc.pos.x - p.x, npc.pos.z - p.z);
+        this.dialogCamYaw = this.player.yaw + Math.PI + 0.55;
+        this.advanceDialog(); return;
+      }
       if (best) {
         this.player.model.interactT = 1.0;
         best.action();
@@ -538,6 +556,11 @@ export class Game {
     if (this.mode === 'play') {
       const look = input.consumeLook();
       this.player.update(dt, input, this.cam.yaw);
+      if (this.dialogNpc) {
+        let d = ((this.dialogCamYaw - this.cam.yaw + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+        this.cam.yaw += d * Math.min(1, dt * 3);
+        this.cam.pitch += (-0.08 - this.cam.pitch) * Math.min(1, dt * 3);
+      }
       this.cam.update(dt, (this.infoOpen || this.mapOpen) && this.touch ? [0, 0] : look, this.player.pos, this.player.yaw, this.player.model.speed > 0.5, this.player.swimming);
       this.player.model.setVisible(!this.cam.firstPerson || true);
       this.player.model.root.visible = !(this.cam.firstPerson);
@@ -573,6 +596,8 @@ export class Game {
       for (const l of this.lights) if (l.userData.base === undefined) l.userData.base = l.intensity;
       for (const l of this.lights) l.intensity = (l.userData.base || 3) * (0.25 + night * 1.2);
       this.grass?.update(camPos);
+      this.terrain.updateLOD(camPos);
+      this.particles?.update(t, camPos, night > 0.5 ? 1 : 0, this.sky.goldenAmount, this.renderer.getPixelRatio());
       this.veg.set.cull(camPos, this.q.drawDistance);
       // markers pulse
       const pp = this.player.pos;
@@ -585,6 +610,12 @@ export class Game {
         s.scale.setScalar(k * (it === this.activeInteract ? 1.5 : 1));
         (s.material as THREE.SpriteMaterial).opacity = smoothstep(26, 14, d) * 0.9;
       });
+      {
+        const fwd = new THREE.Vector3(); this.camera.getWorldDirection(fwd);
+        const toSun = Math.max(0, fwd.x * this.sky.sunDir.x + fwd.z * this.sky.sunDir.z) / Math.max(0.2, Math.hypot(this.sky.sunDir.x, this.sky.sunDir.z));
+        const glow = Math.pow(toSun, 3) * (0.35 + this.sky.goldenAmount * 0.65);
+        this.sky.fog.color.copy(this.sky.baseFog).lerp(this.sky.uniforms.uGlow.value, glow * 0.55);
+      }
       if (this.grade) (this.grade.uniforms as any).uWarm.value = 0.3 + this.sky.goldenAmount * 0.9;
       if (this.bloom) this.bloom.strength = 0.22 + this.sky.goldenAmount * 0.18 + night * 0.25;
     }

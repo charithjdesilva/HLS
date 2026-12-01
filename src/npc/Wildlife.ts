@@ -85,28 +85,67 @@ class Quadruped {
   }
 }
 
-function makeElephant(scale = 1): Quadruped {
-  const skin = std('#6e6660', 0.95);
-  const q = new Quadruped({ bodyL: 1.6, bodyR: 1.05, legL: 1.5, neckL: 0.05, headL: 0.5, mat: skin, legR: 0.3, neckAngle: -0.2, stride: 2.6 });
-  // big head, ears, trunk, tusks (only some Sri Lankan males are tuskers)
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.75, 14, 12), skin); head.scale.set(0.9, 1, 0.9); head.position.set(0, 0.25, 0.2); head.castShadow = true; q.head.add(head);
+/** Asian elephant: domed back, twin-domed head, smaller ears than African elephants, long trunk. */
+function makeElephant(scale = 1, tusker = false) {
+  const skin = std('#6f6761', 0.92);
+  const root = new THREE.Group();
+  const body = new THREE.Group(); root.add(body);
+  const m = (g: THREE.BufferGeometry, mat: THREE.Material = skin) => { const x = new THREE.Mesh(g, mat); x.castShadow = true; return x; };
+  // torso: highest at the middle of the back (Asian elephant profile)
+  const torso = m(new THREE.SphereGeometry(1, 20, 14)); torso.scale.set(1.15, 1.05, 1.75); torso.position.set(0, 2.05, 0); body.add(torso);
+  const hump = m(new THREE.SphereGeometry(0.8, 14, 10)); hump.scale.set(1.15, 0.8, 1.2); hump.position.set(0, 2.65, -0.1); body.add(hump);
+  const rump = m(new THREE.SphereGeometry(0.85, 14, 10)); rump.position.set(0, 1.95, -1.25); body.add(rump);
+  // head group (nods while grazing)
+  const head = new THREE.Group(); head.position.set(0, 2.35, 1.55); body.add(head);
+  const skull = m(new THREE.SphereGeometry(0.72, 16, 12)); skull.scale.set(0.95, 1.0, 0.9); skull.position.set(0, 0.05, 0.35); head.add(skull);
+  for (const sx of [-1, 1]) { const dome = m(new THREE.SphereGeometry(0.36, 10, 8)); dome.position.set(sx * 0.24, 0.55, 0.38); head.add(dome); }
   const ears: THREE.Mesh[] = [];
-  for (const s of [-1, 1]) {
-    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.55, 10, 8), skin); ear.scale.set(0.12, 1, 0.85); ear.position.set(s * 0.65, 0.3, -0.1); ear.castShadow = true; q.head.add(ear); ears.push(ear);
+  for (const sx of [-1, 1]) {
+    const ear = m(new THREE.SphereGeometry(0.6, 12, 8)); ear.scale.set(0.09, 0.95, 0.75); ear.position.set(sx * 0.68, 0.05, 0.1); ear.rotation.y = sx * 0.3; head.add(ear); ears.push(ear);
   }
+  for (const sx of [-1, 1]) { const eye = m(new THREE.SphereGeometry(0.05, 6, 4), std('#1a1410', 0.4)); eye.position.set(sx * 0.5, 0.15, 0.72); head.add(eye); }
+  if (tusker) for (const sx of [-1, 1]) { const t = m(new THREE.ConeGeometry(0.07, 0.9, 6), std('#efe6d2', 0.4)); t.position.set(sx * 0.22, -0.45, 0.95); t.rotation.x = -2.0; head.add(t); }
+  // trunk: chain of tapering segments
   const trunk: THREE.Group[] = [];
-  let parent: THREE.Object3D = q.head;
-  for (let i = 0; i < 6; i++) {
-    const seg = new THREE.Group(); seg.position.set(0, i === 0 ? -0.1 : -0.32, i === 0 ? 0.75 : 0); seg.rotation.x = i === 0 ? 0.5 : 0.12;
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.16 - i * 0.018, 0.2 - i * 0.018, 0.36, 8), skin); m.position.y = -0.16; m.castShadow = true; seg.add(m);
+  let parent: THREE.Object3D = head;
+  for (let i = 0; i < 8; i++) {
+    const seg = new THREE.Group();
+    seg.position.set(0, i === 0 ? -0.2 : -0.3, i === 0 ? 0.88 : 0);
+    const r0 = 0.24 - i * 0.022;
+    const piece = m(new THREE.CylinderGeometry(r0 - 0.02, r0, 0.34, 10)); piece.position.y = -0.15; seg.add(piece);
     parent.add(seg); parent = seg; trunk.push(seg);
   }
-  q.root.scale.setScalar(scale);
-  q.extra = (t, qq) => {
-    trunk.forEach((s, i) => { s.rotation.x = (i === 0 ? 0.5 : 0.12) + Math.sin(t * 1.2 + i * 0.5) * 0.08 + qq.graze * 0.12; s.rotation.z = Math.sin(t * 0.8 + i * 0.4) * 0.07; });
-    ears.forEach((e, i) => { e.rotation.y = Math.sin(t * 1.8 + i) * 0.25 * (i ? 1 : -1); });
+  // legs with a pivot at the shoulder/hip
+  const legs: { g: THREE.Group; ph: number }[] = [];
+  for (const [x, z, ph] of [[0.62, 1.05, 0], [-0.62, 1.05, Math.PI], [0.62, -1.15, Math.PI], [-0.62, -1.15, 0]] as [number, number, number][]) {
+    const g = new THREE.Group(); g.position.set(x, 1.7, z); body.add(g);
+    const leg = m(new THREE.CylinderGeometry(0.3, 0.33, 1.75, 12)); leg.position.y = -0.85; g.add(leg);
+    const foot = m(new THREE.CylinderGeometry(0.36, 0.38, 0.12, 12), std('#5a524c', 0.95)); foot.position.y = -1.68; g.add(foot);
+    legs.push({ g, ph });
+  }
+  const tail = new THREE.Group(); tail.position.set(0, 2.3, -1.95); body.add(tail);
+  const tm = m(new THREE.CylinderGeometry(0.03, 0.06, 1.0, 5)); tm.position.y = -0.5; tail.add(tm); tail.rotation.x = 0.25;
+  root.scale.setScalar(scale);
+  let phase = Math.random() * 6, graze = 0;
+  return {
+    root,
+    update: (dt: number, t: number, speed: number, grazing: boolean) => {
+      phase += (speed / 2.4) * Math.PI * 2 * dt;
+      graze += ((grazing ? 1 : 0) - graze) * Math.min(1, dt * 1.5);
+      const mv = smoothstep(0.05, 0.5, speed);
+      for (const l of legs) l.g.rotation.x = Math.sin(phase + l.ph) * 0.32 * mv;
+      body.position.y = -Math.abs(Math.sin(phase)) * 0.04 * mv;
+      body.rotation.z = Math.sin(phase) * 0.02 * mv;
+      head.rotation.x = graze * 0.35 + Math.sin(t * 0.6) * 0.03;
+      trunk.forEach((sg, i) => {
+        const curl = i > 4 ? graze * 0.5 : 0;
+        sg.rotation.x = (i === 0 ? 0.25 : 0.06) + Math.sin(t * 1.1 + i * 0.6) * 0.07 * (1 + graze) - (i > 5 ? 0.25 : 0) * (1 - graze) * 0 + curl * 0.4;
+        sg.rotation.z = Math.sin(t * 0.7 + i * 0.5) * 0.06;
+      });
+      ears.forEach((e, i) => { e.rotation.y = (i ? 1 : -1) * (0.3 + Math.max(0, Math.sin(t * 1.6 + i)) * 0.35); });
+      tail.rotation.z = Math.sin(t * 2.0) * 0.35;
+    },
   };
-  return q;
 }
 
 function makeDeer(male: boolean): Quadruped {
@@ -235,7 +274,11 @@ export class Wildlife {
   build(density = 1) {
     // Elephants near the reservoir's north-east shore
     const ex = RESERVOIR.x + 40, ez = RESERVOIR.z - RESERVOIR.rz - 25;
-    [[0, 0, 1.0], [6, 4, 0.95], [3, 7, 0.45]].forEach(([dx, dz, s], i) => { const q = makeElephant(s); this.add('elephant', q.root, ex + dx, ez + dz, 55, 1.1, 0, { quad: q, sound: i === 0 ? 'elephant' : undefined }); });
+    [[0, 0, 1.0], [7, 4, 0.92], [3, 8, 0.48]].forEach(([dx, dz, s], i) => {
+      const el = makeElephant(s, i === 0);
+      const a = this.add('elephant', el.root, ex + dx, ez + dz, 55, 1.1, 0, { sound: i === 0 ? 'elephant' : undefined });
+      a.update = (dt, t, sp) => el.update(dt, t, sp, a.state === 'graze');
+    });
     // Spotted deer herd in the western meadow
     for (let i = 0; i < Math.round(6 * density) + 2; i++) { const q = makeDeer(i % 3 === 0); this.add('deer', q.root, -250 + (this.rnd() - 0.5) * 30, -40 + (this.rnd() - 0.5) * 30, 26, 1.0, 14, { quad: q }); }
     // Water buffalo wallowing by the paddy/reservoir

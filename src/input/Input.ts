@@ -79,6 +79,7 @@ export class Input {
       for (const t of Array.from(e.changedTouches)) if (t.identifier === this.joyId) {
         this.joyId = null; this.moveX = this.moveY = 0; this.autoRun = false;
         knob.style.transform = ''; joy.classList.remove('active');
+        joy.style.left = ''; joy.style.top = '';
       }
     };
     joyZone.addEventListener('touchmove', joyMove, { passive: false });

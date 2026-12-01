@@ -65,7 +65,7 @@ export class UI {
       <div class="setting"><label>Shadows</label>${check('shadows', s.shadows)}</div>
       <div class="setting"><label>Adaptive performance</label>${check('autoQuality', s.autoQuality)}</div>
       <div class="setting"><label>Show FPS</label>${check('showFps', s.showFps)}</div>
-      <p class="note" style="font-size:13px;opacity:.7;margin:6px 0 0">Changing the quality preset rebuilds the world (takes a few seconds).</p>
+      <p class="note" style="font-size:13px;opacity:.7;margin:6px 0 0">Resolution, shadows, grass and effects change immediately; tree density follows the preset after a reload.</p>
       <h4>Time of day</h4>
       <div class="setting"><label>Light</label>${seg('timeOfDay', Object.keys(TIME_PRESETS).map((k) => [k, k] as [string, string]), s.timeOfDay)}</div>
       <div class="setting"><label>Let time pass</label>${check('timeFlow', s.timeFlow)}</div>
