@@ -248,7 +248,7 @@ export class Game {
       vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
       fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv; void main(){ vec4 c = texture2D(tDiffuse, vUv); if (any(isnan(c)) || any(isinf(c))) c = vec4(0.0,0.0,0.0,1.0); gl_FragColor = clamp(c, 0.0, 64.0); }`,
     }));
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), 0.32, 0.55, 0.88);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), 0.25, 0.5, 1.05);
     this.composer.addPass(this.bloom);
     this.grade = new ShaderPass(GradeShader);
     this.composer.addPass(this.grade);
@@ -620,7 +620,7 @@ export class Game {
         this.sky.fog.color.copy(this.sky.baseFog).lerp(this.sky.uniforms.uGlow.value, glow * 0.55);
       }
       if (this.grade) (this.grade.uniforms as any).uWarm.value = 0.3 + this.sky.goldenAmount * 0.9;
-      if (this.bloom) this.bloom.strength = 0.22 + this.sky.goldenAmount * 0.18 + night * 0.25;
+      if (this.bloom) this.bloom.strength = 0.14 + this.sky.goldenAmount * 0.12 + night * 0.3;
     }
     this.audio.update(dt, this.camera, this.mode === 'play');
     this.ui.update(dt);

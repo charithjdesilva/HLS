@@ -31,7 +31,7 @@ export class AmbientParticles {
           vec2 wp = uCenter.xz + mod(position.xz - uCenter.xz + uSize*0.5, uSize) - uSize*0.5;
           float t = uTime * (0.25 + aSeed*0.3) + aSeed*40.0;
           wp += vec2(sin(t), cos(t*0.8)) * 2.5;
-          float kind = step(0.82, aSeed);            // ~18% butterflies by day
+          float kind = step(0.92, aSeed);            // ~8% butterflies by day
           float h = tH(wp) + 0.4 + position.y * mix(2.6, 1.6, kind) + sin(t*1.7)*0.4;
           vec4 mv = viewMatrix * vec4(wp.x, h, wp.y, 1.0);
           gl_Position = projectionMatrix * mv;
@@ -42,7 +42,7 @@ export class AmbientParticles {
           vA = fade * blink;
           vKind = uNight > 0.5 ? 2.0 : kind;
           vCol = uNight > 0.5 ? vec3(0.75, 1.0, 0.35) : (kind > 0.5 ? mix(vec3(1.0,0.85,0.2), vec3(1.0,0.5,0.15), fract(aSeed*7.0)) : vec3(1.0,0.86,0.6));
-          float sz = vKind > 1.5 ? 5.0 : (kind > 0.5 ? 7.0 * (0.6 + 0.4*abs(sin(uTime*14.0 + aSeed*30.0))) : 2.2);
+          float sz = vKind > 1.5 ? 5.0 : (kind > 0.5 ? 4.0 * (0.5 + 0.5*abs(sin(uTime*14.0 + aSeed*30.0))) : 2.2);
           gl_PointSize = min(sz * uPx * (30.0 / max(1.0, -mv.z)), 14.0 * uPx);
         }`,
       fragmentShader: /* glsl */`
