@@ -342,7 +342,13 @@ export class Game {
     if (!this.touch) { this.input.requestLock(); this.ui.clickHint(!this.input.locked); }
     this.resize();
     this.ui.toast('Golden hour in the village. The great stupa rises to the north.', 5);
+    if (!this.hintShown) {
+      this.hintShown = true;
+      const hint = this.touch ? 'Left side: move · Right side: look · E: interact · ⌖: map' : 'WASD move · Mouse look · Shift run · Space jump · E interact · M map';
+      setTimeout(() => { if (this.mode === 'play') this.ui.toast(hint, 6); }, 5500);
+    }
   }
+  private hintShown = false;
   private pause() {
     if (this.mode !== 'play') return;
     this.mode = 'paused'; this.input.enabled = false; this.input.clear(); this.input.exitLock();

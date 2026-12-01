@@ -63,8 +63,11 @@ Movement and camera work at the same time with multi-touch.
   - market stalls, a paddy watch hut, a royal garden pavilion and a rock relief, and a hill shrine
 - **Vegetation**: GPU-instanced coconut, palmyrah and areca palms, Na, Kumbuk and
   banyan-like trees, bananas, shrubs, a Bodhi tree, rice, water lilies (blue Nil
-  Manel) and lotus, plus grass that follows the camera. All of it sways in the wind,
-  sits in spatial chunks with distance culling, and switches to a simpler model at range.
+  Manel) and lotus, plus grass that follows the camera. All of it sways in the wind.
+  Each tree type is rendered once at load into an impostor texture. Distant trees
+  are drawn as 4-triangle billboards, and only trees near the player use full
+  geometry and cast shadows.
+- **Ambient life**: drifting motes and butterflies by day, fireflies at night.
 - **Lighting**: an analytic sky with anime-style clouds, a sun that moves through
   five presets (sunrise to sunset; the game starts at golden hour), optional
   passing time, soft shadows that follow the player, fog, and bloom with colour
@@ -103,8 +106,12 @@ Movement and camera work at the same time with multi-touch.
   respects safe areas and notches, suggests landscape (portrait still works),
   and blocks page scrolling and zoom gestures.
 - **Performance**: chooses Low, Medium or High automatically from the device and
-  GPU. It also lowers render resolution on its own when FPS drops, culls each
-  chunk by distance, switches trees to simpler models at range, and uses instancing.
+  GPU, and lowers render resolution on its own when FPS drops. Distant terrain
+  chunks use a quarter-resolution mesh with skirts, and trees use impostors.
+  Static props are merged into one mesh per material, NPCs only cast shadows up
+  close, and repeated objects are instanced. On Low, a typical view is about
+  300–450k triangles including the shadow pass. All of that is CPU-side
+  accounting. Frame rate has not been measured on a real GPU (see Testing status).
 
 ## Project structure
 
@@ -160,11 +167,34 @@ src/
 
 ## Testing status
 
-- Tested in headless Chromium with software WebGL (SwiftShader) for loading,
-  rendering, the menu and HUD, interaction, collision and NPC behaviour, using
-  screenshots at many locations. Touch controls were also exercised in a
-  Chromium mobile emulation profile with touch events.
-- **Not yet tested on physical phones or tablets (Android or iOS) or on real
-  GPUs.** This sandbox has neither. Frame rates measured under software
-  rendering do not show real performance. Please test on real devices. If a
-  phone struggles, use the Low preset and a lower render resolution.
+Tested automatically in headless Chromium with software WebGL (SwiftShader):
+
+- Boots to the menu with no console errors or warnings. Low, Medium and High
+  presets all render, including the bloom/grading composer used on Medium and High.
+- Screenshots were checked at about 30 locations, from sunrise to night.
+- Simulated physics runs at 60 Hz. Walk and run speeds are correct. Village
+  walls, the monastery wall, the stupa terrace and building plinths block the
+  player. Stairs climb onto the terrace. Jumping reaches a 1 m ledge. Deep water
+  switches to swimming. Stream bridges can be crossed.
+- UI flows were exercised: settings, interaction prompts, info cards, NPC
+  dialogue, doors, map and pause/resume.
+- On an emulated Pixel 7 (touch events), the joystick moves the player while a
+  second finger turns the camera. Jump, run and pause buttons work, and the
+  portrait layout was checked.
+
+**Not tested on physical phones or tablets (Android or iOS) or on any real
+GPU.** This sandbox has neither, and software rendering runs at about 1–3 FPS, so
+it says nothing about real frame rates. Under software rendering the first frame
+after pressing Explore can stay blank for a few seconds while shaders compile. On
+real GPUs this should be a brief hitch, but that is untested. Please try it on
+real devices. If a phone struggles, choose Low and a lower render resolution in
+Settings.
+
+## Known limitations / ideas for later
+
+- Characters and buildings are generated in code rather than made by an artist.
+  They are stylised and fairly simple up close.
+- Animations are procedural, not motion-captured.
+- Trees use a quality-dependent number of variants. A full tree-density change
+  needs a page reload after switching presets.
+- There is no save system. Exploration always starts at the village.

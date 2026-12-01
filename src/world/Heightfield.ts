@@ -193,7 +193,7 @@ export class Heightfield {
       strokePath(tgt, p.pts, p.width, 1);
     }
     // Trodden earth in village and market
-    disc(dirt.g, VILLAGE.x, VILLAGE.z - 5, 60, 0.55);
+    disc(dirt.g, VILLAGE.x, VILLAGE.z - 5, 48, 0.4);
     disc(dirt.g, MARKET.x, MARKET.z, 30, 0.95);
     // Sand courtyard (maluwa) around monastery buildings
     disc(sand.g, MONASTERY.x, MONASTERY.z + 10, 150, 1.0);

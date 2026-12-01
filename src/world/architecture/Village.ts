@@ -14,6 +14,7 @@ export interface VillageRefs { wellSweep?: THREE.Group; drawWater?: () => void; 
 
 function house(ctx: BuildContext, x: number, z: number, rot: number, roof: 'thatch' | 'cadjan', idx: number, refs: VillageRefs) {
   const b = ctx.batch, M = materials();
+  const wall = idx % 3 === 1 ? 'plasterWarm' : 'clay';
   const y = ctx.hf.height(x, z) - 0.15;
   const c = Math.cos(rot), s = Math.sin(rot);
   const L = (lx: number, lz: number) => [x + c * lx + s * lz, z - s * lx + c * lz] as const;
@@ -23,14 +24,14 @@ function house(ctx: BuildContext, x: number, z: number, rot: number, roof: 'that
   let p = L(0, D / 2 + 0.9); b.block('clay', p[0], y - 0.3, p[1], W + 0.4, ph + 0.3 + 0.1, 1.8, rot, R, { surface: 'dirt' });
   const fy = y + ph;
   // walls
-  p = L(0, -D / 2 + t / 2); b.block('clay', p[0], fy, p[1], W, wh, t, rot, R);
-  p = L(-W / 2 + t / 2, 0); b.block('clay', p[0], fy, p[1], t, wh, D, rot, R);
-  p = L(W / 2 - t / 2, 0); b.block('clay', p[0], fy, p[1], t, wh, D, rot, R);
+  p = L(0, -D / 2 + t / 2); b.block(wall, p[0], fy, p[1], W, wh, t, rot, R);
+  p = L(-W / 2 + t / 2, 0); b.block(wall, p[0], fy, p[1], t, wh, D, rot, R);
+  p = L(W / 2 - t / 2, 0); b.block(wall, p[0], fy, p[1], t, wh, D, rot, R);
   const doorX = -0.6, dw = 1.0;
   const lw = W / 2 + doorX - dw / 2, rw = W / 2 - doorX - dw / 2;
-  p = L(-W / 2 + lw / 2, D / 2 - t / 2); b.block('clay', p[0], fy, p[1], lw, wh, t, rot, R);
-  p = L(W / 2 - rw / 2, D / 2 - t / 2); b.block('clay', p[0], fy, p[1], rw, wh, t, rot, R);
-  p = L(doorX, D / 2 - t / 2); b.put(boxUV(dw, 0.3, t, 1), 'clay', p[0], fy + wh - 0.15, p[1], rot, R);
+  p = L(-W / 2 + lw / 2, D / 2 - t / 2); b.block(wall, p[0], fy, p[1], lw, wh, t, rot, R);
+  p = L(W / 2 - rw / 2, D / 2 - t / 2); b.block(wall, p[0], fy, p[1], rw, wh, t, rot, R);
+  p = L(doorX, D / 2 - t / 2); b.put(boxUV(dw, 0.3, t, 1), wall, p[0], fy + wh - 0.15, p[1], rot, R);
   // small window grille on the right
   p = L(1.6, D / 2 + 0.01); b.put(boxUV(0.7, 0.5, 0.06, 0.5), 'darkWood', p[0], fy + 1.35, p[1], rot, R);
   // wall-top timber plate + verandah posts
@@ -40,9 +41,21 @@ function house(ctx: BuildContext, x: number, z: number, rot: number, roof: 'that
     ctx.world.cyl(p[0], p[1], 0.1, fy, fy + wh);
   }
   p = L(0, D / 2 + 1.6); b.put(boxUV(W, 0.12, 0.14, 1), 'darkWood', p[0], fy + wh - 0.1, p[1], rot, R);
-  // roof covering house + verandah
+  if (wall !== 'clay') { // earthen plinth band below the lime wash
+    p = L(0, -D / 2 + t / 2 - 0.02); b.put(boxUV(W + 0.04, 0.45, t + 0.04, 1), 'clay', p[0], fy + 0.22, p[1], rot, R);
+    p = L(-W / 2 + t / 2 - 0.02, 0); b.put(boxUV(t + 0.04, 0.45, D + 0.04, 1), 'clay', p[0], fy + 0.22, p[1], rot, R);
+    p = L(W / 2 - t / 2 + 0.02, 0); b.put(boxUV(t + 0.04, 0.45, D + 0.04, 1), 'clay', p[0], fy + 0.22, p[1], rot, R);
+  }
+  // roof covering house + verandah, with a ridge cap and rafter ends
   p = L(0, 0.9);
-  b.put(hipRoof(W, D + 1.8, 2.3, 2.6, 0.7, 0.2), roof, p[0], fy + wh - 0.08, p[1], rot, R);
+  const rh = 2.3 + (idx % 2) * 0.3;
+  b.put(hipRoof(W, D + 1.8, rh, 2.6, 0.7, 0.2), roof, p[0], fy + wh - 0.08, p[1], rot, R);
+  b.put(cylUV(0.13, 0.13, 2.7, 6, 1), roof === 'thatch' ? 'darkWood' : 'thatch', p[0], fy + wh - 0.08 + rh + 0.05, p[1], rot, R, { rz: Math.PI / 2 });
+  for (let k = 0; k < 7; k++) {
+    const lx = -W / 2 + 0.3 + k * ((W - 0.6) / 6);
+    const q = L(lx, D / 2 + 1.8 + 0.55);
+    b.put(boxUV(0.08, 0.08, 0.5, 0.5), 'darkWood', q[0], fy + wh - 0.02, q[1], rot, R);
+  }
   ctx.world.box(p[0], p[1], W / 2 + 0.7, (D + 1.8) / 2 + 0.7, rot, fy + wh, fy + wh + 2.4, { walkable: false });
   // interior: mat, pots
   p = L(1.2, -0.8); b.put(boxUV(1.8, 0.03, 1.2, 1), 'cadjan', p[0], fy + 0.02, p[1], rot, R, { shadow: false });
