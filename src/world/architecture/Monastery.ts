@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BuildContext } from '../../core/Context';
 import { boxUV, cylUV, latheUV, hipRoof, elephantFrontGeo, materials, inscriptionTexture } from './Kit';
+let moonMat: THREE.MeshStandardMaterial | null = null;
 import { moonstoneTexture } from '../../render/textures';
 import { STUPA, BODHI, IMAGE_HOUSE, CHAPTER_HOUSE, POND, KUTIS, MONASTERY } from '../Layout';
 
@@ -15,7 +16,7 @@ export function entrance(ctx: BuildContext, x: number, z: number, y: number, rot
   const b = ctx.batch;
   const c = Math.cos(rotY), s = Math.sin(rotY);
   // moonstone: half disc lying flat in front of the first step (towards -local z)
-  const ms = new THREE.Mesh(new THREE.CircleGeometry(width * 0.55, 32, 0, Math.PI), new THREE.MeshStandardMaterial({ map: moonstoneTexture(), roughness: 0.75 }));
+  const ms = new THREE.Mesh(new THREE.CircleGeometry(width * 0.55, 32, 0, Math.PI), moonMat ??= new THREE.MeshStandardMaterial({ map: moonstoneTexture(), roughness: 0.75 }));
   // CircleGeometry half-disc spans +y; rotate to lie flat with the curved edge pointing away from steps
   ms.geometry.rotateX(-Math.PI / 2);
   // remap UVs so the drawn half disc fits
@@ -50,7 +51,7 @@ export function oilLamp(ctx: BuildContext, x: number, y: number, z: number, with
   b.put(cylUV(0.08, 0.14, 1.0, 8), 'granite', x, y + 0.5, z, 0, R);
   b.put(cylUV(0.22, 0.12, 0.12, 10), 'granite', x, y + 1.05, z, 0, R);
   const flame = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 6), materials().lamp);
-  flame.scale.y = 1.8; flame.position.set(x, y + 1.17, z); ctx.group.add(flame);
+  flame.scale.y = 1.8; flame.position.set(x, y + 1.17, z); flame.userData.dynamic = true; ctx.group.add(flame);
   ctx.updaters.push((_, t) => { flame.scale.y = 1.6 + Math.sin(t * 13 + x) * 0.3; flame.scale.x = 1 + Math.sin(t * 9 + z) * 0.12; });
   ctx.world.cyl(x, z, 0.16, y, y + 1.1);
   if (withLight && ctx.lights.length < 6) {
@@ -130,22 +131,22 @@ export function buildMonastery(ctx: BuildContext) {
   const eGeo = elephantFrontGeo();
   const eMat = M.plaster;
   const spacing = 4.2, nE = Math.floor((T - 8) / spacing);
-  const em = new THREE.InstancedMesh(eGeo, eMat, nE * 4 - 4 * 2);
-  let ei = 0;
   const m4 = new THREE.Matrix4();
   for (let side = 0; side < 4; side++) {
     const rot = side * Math.PI / 2;
+    const em = new THREE.InstancedMesh(eGeo, eMat, nE);
+    let ei = 0;
     for (let i = 0; i < nE; i++) {
       const lx = -((nE - 1) * spacing) / 2 + i * spacing;
       if (Math.abs(lx) < 7.5) continue; // gap for stairs
-      if (ei >= em.count) break;
       const px = sx + Math.cos(rot) * lx + Math.sin(rot) * (T / 2 - 0.1), pz = sz - Math.sin(rot) * lx + Math.cos(rot) * (T / 2 - 0.1);
       m4.compose(new THREE.Vector3(px, base + 0.2, pz), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rot, 0)), new THREE.Vector3(1.25, 1.25, 1.25));
       em.setMatrixAt(ei++, m4);
     }
+    em.count = ei; em.castShadow = false; em.receiveShadow = true; em.instanceMatrix.needsUpdate = true;
+    em.computeBoundingSphere();
+    ctx.group.add(em);
   }
-  em.count = ei; em.castShadow = true; em.receiveShadow = true; em.instanceMatrix.needsUpdate = true;
-  ctx.group.add(em);
   // stairs on the four sides with moonstones
   for (let side = 0; side < 4; side++) {
     const rot = side * Math.PI / 2;            // direction outward
@@ -207,7 +208,7 @@ export function buildMonastery(ctx: BuildContext) {
   // gilded pinnacle with crystal
   b.put(latheUV([[0.85, 0], [1.05, 0.6], [0.7, 1.5], [0.5, 3.2], [0.28, 4.4], [0.01, 5.0]], 16, 1), 'gold', sx, sp0 + spH - 0.3, sz, 0, R);
   const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.55, 0), new THREE.MeshStandardMaterial({ color: '#e8f4ff', emissive: '#88aacc', emissiveIntensity: 0.6, metalness: 0.2, roughness: 0.05 }));
-  crystal.position.set(sx, sp0 + spH + 5.0, sz); crystal.scale.y = 1.6; ctx.group.add(crystal);
+  crystal.position.set(sx, sp0 + spH + 5.0, sz); crystal.scale.y = 1.6; crystal.userData.dynamic = true; ctx.group.add(crystal);
   ctx.updaters.push((_, t) => { crystal.rotation.y = t * 0.3; });
 
   // vahalkadas at the four cardinal points

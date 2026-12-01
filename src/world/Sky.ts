@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { clamp, smoothstep, lerp } from '../core/noise';
 
 export const TIME_PRESETS: Record<string, number> = {
-  Sunrise: 6.1, Morning: 8.5, Midday: 12.3, 'Golden Hour': 17.15, Sunset: 18.05,
+  Sunrise: 6.1, Morning: 8.5, Midday: 12.3, 'Golden Hour': 17.4, Sunset: 18.05,
 };
 
 const skyVert = /* glsl */`

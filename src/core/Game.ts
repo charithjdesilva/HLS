@@ -10,11 +10,11 @@ import { Heightfield } from '../world/Heightfield';
 import { Terrain } from '../world/Terrain';
 import { SkySystem, TIME_PRESETS } from '../world/Sky';
 import { WaterSystem } from '../world/Water';
-import { Vegetation, GrassField, buildGrassMask, windUniforms } from '../world/Vegetation';
+import { Vegetation, GrassField, buildGrassMask, windUniforms, LOD } from '../world/Vegetation';
 import { Exclusions, forestDensity } from '../world/Biomes';
 import { AmbientParticles } from '../world/Particles';
 import { CollisionWorld } from '../physics/Collision';
-import { StaticBatcher } from '../world/architecture/Kit';
+import { StaticBatcher, mergeStatic } from '../world/architecture/Kit';
 import { buildMonastery } from '../world/architecture/Monastery';
 import { buildVillage, VillageRefs } from '../world/architecture/Village';
 import { buildLandscape } from '../world/architecture/Landscape';
@@ -159,13 +159,16 @@ export class Game {
       await step(0.54, 'Filling the reservoir…');
       buildLandscape(ctx, this.water);
       batch.build(group);
+      mergeStatic(group);
       // keep vegetation off the channel water
       for (let i = 0; i < CANAL.length; i += 2) excl.circle(CANAL[i][0], CANAL[i][1], 4);
 
       await step(0.62, 'Growing the forest…');
       this.veg = new Vegetation(this.hf, this.world, excl, this.q.vegetation);
+      this.veg.renderer = this.renderer; this.veg.impostorRes = this.q.level === 'low' ? 128 : 256;
       this.veg.buildBodhi(BODHI.x, BODHI.z, this.hf.height(BODHI.x, BODHI.z) - 0.2 + 2.05);
-      this.veg.build(this.q.level === 'low' ? 0.6 : 1);
+      LOD.dist = this.q.level === 'low' ? 50 : this.q.level === 'medium' ? 75 : 110;
+      this.veg.build(this.q.level === 'low' ? 0.6 : 1, this.q.level === 'low' ? 1 : this.q.level === 'medium' ? 2 : 4, this.q.level !== 'low');
       await step(0.74, 'Planting the paddy…');
       this.veg.buildRice(this.q.level === 'low' ? 0.5 : this.q.level === 'medium' ? 0.75 : 1);
       this.veg.buildLilies();

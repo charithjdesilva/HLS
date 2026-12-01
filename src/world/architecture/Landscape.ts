@@ -98,8 +98,8 @@ export function buildLandscape(ctx: BuildContext, water: WaterSystem): Landscape
     for (const sd of [-1, 1]) b.put(boxUV(0.25, 2.4, 0.25, 1), 'darkWood', px + Math.cos(rot) * sd * 1.2, top + 1.5, pz - Math.sin(rot) * sd * 1.2, rot, 'irrigation');
     b.put(boxUV(2.8, 0.25, 0.3, 1), 'darkWood', px, top + 2.75, pz, rot, 'irrigation');
     const gate = new THREE.Mesh(boxUV(2.1, 1.6, 0.18, 1), M.wood); gate.castShadow = true;
-    gate.position.set(px, top + 0.4, pz); gate.rotation.y = rot; ctx.group.add(gate);
-    const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.05, 6, 12), M.darkWood); wheel.position.set(px, top + 3.1, pz); wheel.rotation.y = rot; ctx.group.add(wheel);
+    gate.position.set(px, top + 0.4, pz); gate.rotation.y = rot; gate.userData.dynamic = true; ctx.group.add(gate);
+    const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.05, 6, 12), M.darkWood); wheel.position.set(px, top + 3.1, pz); wheel.rotation.y = rot; wheel.userData.dynamic = true; ctx.group.add(wheel);
     let gateY = sluiceOpen ? 1 : 0;
     ctx.updaters.push((dt) => {
       gateY += ((sluiceOpen ? 1 : 0) - gateY) * Math.min(1, dt * 1.2);
@@ -275,7 +275,7 @@ export function buildLandscape(ctx: BuildContext, water: WaterSystem): Landscape
   // ---- scattered rocks and outcrops ----
   {
     const rnd = mulberry32(77);
-    const geos = [boulderGeo(1, 2), boulderGeo(2, 2), boulderGeo(3, 2)];
+    const geos = [boulderGeo(1, 1), boulderGeo(2, 2), boulderGeo(3, 1)];
     const lists: THREE.Matrix4[][] = [[], [], []];
     const place = (x: number, z: number, s: number) => {
       if (ctx.excl.blocked(x, z, s)) return;

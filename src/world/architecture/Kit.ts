@@ -105,26 +105,26 @@ export function elephantFrontGeo(): THREE.BufferGeometry {
     g.scale(sx, sy, sz); g.rotateX(rx); g.rotateY(ry); g.rotateZ(rz); g.translate(x, y, z); parts.push(g.index ? g.toNonIndexed() : g);
   };
   // shoulders / chest block emerging from the wall
-  s(new THREE.SphereGeometry(0.8, 14, 10), 0, 1.25, -0.15, 1.0, 0.95, 0.75);
+  s(new THREE.SphereGeometry(0.8, 10, 7), 0, 1.25, -0.15, 1.0, 0.95, 0.75);
   // head with the twin domes of the Asian elephant's forehead
-  s(new THREE.SphereGeometry(0.55, 14, 12), 0, 1.75, 0.35, 0.95, 0.9, 0.8);
-  for (const sx of [-1, 1]) s(new THREE.SphereGeometry(0.28, 10, 8), sx * 0.2, 2.12, 0.3, 1, 0.9, 1);
+  s(new THREE.SphereGeometry(0.55, 10, 8), 0, 1.75, 0.35, 0.95, 0.9, 0.8);
+  for (const sx of [-1, 1]) s(new THREE.SphereGeometry(0.28, 7, 5), sx * 0.2, 2.12, 0.3, 1, 0.9, 1);
   // ears: flat fans against the sides of the head
-  for (const sx of [-1, 1]) s(new THREE.SphereGeometry(0.5, 12, 8), sx * 0.55, 1.7, 0.15, 0.14, 1.0, 0.8, 0, sx * 0.35, 0);
+  for (const sx of [-1, 1]) s(new THREE.SphereGeometry(0.5, 8, 6), sx * 0.55, 1.7, 0.15, 0.14, 1.0, 0.8, 0, sx * 0.35, 0);
   // trunk: tapering segments curving down to the ground and slightly forward
   const pts = [new THREE.Vector3(0, 1.6, 0.72), new THREE.Vector3(0, 1.15, 0.95), new THREE.Vector3(0, 0.6, 1.0), new THREE.Vector3(0, 0.2, 0.9), new THREE.Vector3(0, 0.08, 1.05)];
   const curve = new THREE.CatmullRomCurve3(pts);
-  const tube = new THREE.TubeGeometry(curve, 12, 1, 8, false);
+  const tube = new THREE.TubeGeometry(curve, 8, 1, 6, false);
   const tp = tube.attributes.position as THREE.BufferAttribute;
-  const cps = curve.getSpacedPoints(12);
-  for (let i = 0; i <= 12; i++) { const r = 0.2 - (i / 12) * 0.12; for (let j = 0; j <= 8; j++) { const k = i * 9 + j; const c = cps[i]; tp.setXYZ(k, c.x + (tp.getX(k) - c.x) * r, c.y + (tp.getY(k) - c.y) * r, c.z + (tp.getZ(k) - c.z) * r); } }
+  const cps = curve.getSpacedPoints(8);
+  for (let i = 0; i <= 8; i++) { const r = 0.2 - (i / 8) * 0.12; for (let j = 0; j <= 6; j++) { const k = i * 7 + j; const c = cps[i]; tp.setXYZ(k, c.x + (tp.getX(k) - c.x) * r, c.y + (tp.getY(k) - c.y) * r, c.z + (tp.getZ(k) - c.z) * r); } }
   tube.computeVertexNormals(); parts.push(tube.toNonIndexed());
   // forelegs: thick pillars with toenails
   for (const sx of [-1, 1]) {
-    s(new THREE.CylinderGeometry(0.22, 0.26, 1.15, 10), sx * 0.42, 0.58, 0.2);
-    s(new THREE.CylinderGeometry(0.29, 0.29, 0.12, 10), sx * 0.42, 0.06, 0.22);
+    s(new THREE.CylinderGeometry(0.22, 0.26, 1.15, 8), sx * 0.42, 0.58, 0.2);
+    s(new THREE.CylinderGeometry(0.29, 0.29, 0.12, 8), sx * 0.42, 0.06, 0.22);
     // small tusks
-    s(new THREE.ConeGeometry(0.05, 0.45, 6), sx * 0.2, 1.42, 0.8, 1, 1, 1, -2.1, 0, 0);
+    s(new THREE.ConeGeometry(0.05, 0.45, 4), sx * 0.2, 1.42, 0.8, 1, 1, 1, -2.1, 0, 0);
   }
   return mergeGeometries(parts, false)!;
 }
@@ -139,6 +139,44 @@ export function fixNormals(g: THREE.BufferGeometry): THREE.BufferGeometry {
     else if (Math.abs(l - 1) > 1e-3) n.setXYZ(i, x / l, y / l, z / l);
   }
   return g;
+}
+
+/** Merge every static loose mesh under `group` by material (drastically fewer draw calls).
+ *  Objects flagged with userData.dynamic (animated), lights, sprites and instanced meshes are kept. */
+export function mergeStatic(group: THREE.Object3D) {
+  group.updateMatrixWorld(true);
+  const byMat = new Map<THREE.Material, THREE.BufferGeometry[]>();
+  const removable: THREE.Object3D[] = [];
+  const isPlain = (o: THREE.Object3D): boolean => {
+    if (o.userData.dynamic || o.userData.batched) return false;
+    if ((o as THREE.Light).isLight || (o as THREE.Sprite).isSprite || (o as THREE.InstancedMesh).isInstancedMesh || (o as THREE.Points).isPoints) return false;
+    if ((o as THREE.Mesh).isMesh && Array.isArray((o as THREE.Mesh).material)) return false;
+    return o.children.every(isPlain);
+  };
+  for (const child of group.children) {
+    if (!isPlain(child)) continue;
+    let any = false;
+    child.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      const g = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()).applyMatrix4(m.matrixWorld);
+      for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
+      if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+      if (!g.attributes.normal) g.computeVertexNormals();
+      fixNormals(g);
+      const mat = m.material as THREE.Material;
+      let arr = byMat.get(mat); if (!arr) { arr = []; byMat.set(mat, arr); } arr.push(g);
+      any = true;
+    });
+    if (any) removable.push(child);
+  }
+  for (const r of removable) group.remove(r);
+  for (const [mat, list] of byMat) {
+    const g = mergeGeometries(list, false); if (!g) continue;
+    g.computeBoundingSphere();
+    const mesh = new THREE.Mesh(g, mat); mesh.castShadow = true; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false;
+    group.add(mesh);
+  }
 }
 
 export interface BatchItem { geo: THREE.BufferGeometry; mat: MatKey; }
@@ -201,6 +239,7 @@ export class StaticBatcher {
       const mesh = new THREE.Mesh(geo, M[mat as MatKey]);
       mesh.castShadow = sh === '1'; mesh.receiveShadow = true;
       mesh.matrixAutoUpdate = false;
+      mesh.userData.batched = true;
       parent.add(mesh);
       arr.forEach((g) => g.dispose());
     }

@@ -215,9 +215,17 @@ export function buildBroadleaf(seed: number, kind: 'na' | 'kumbuk' | 'banyan' | 
     }
     const m = merge(g); setNormalsFrom(m, b.c.clone().add(new THREE.Vector3(0, -b.r * 0.3, 0)), 0.88); leafParts.push(m);
     // opaque inner core so canopies read as full volumes (uses the leaf texture's opaque centre)
-    const core = new THREE.IcosahedronGeometry(b.r * 0.62, 1); core.scale(1, 0.62, 1);
-    const cp = core.attributes.position as THREE.BufferAttribute, cuv = new Float32Array(cp.count * 2).fill(0.5);
+    const core = new THREE.IcosahedronGeometry(b.r * 0.52, 1); core.scale(1, 0.62, 1);
+    const cp = core.attributes.position as THREE.BufferAttribute, cuv = new Float32Array(cp.count * 2);
+    for (let i = 0; i < cp.count; i++) {
+      // lumpy displacement so cores never read as smooth balls
+      const k = 1 + Math.sin(cp.getX(i) * 2.1 + seed) * 0.14 + Math.cos(cp.getZ(i) * 1.7 + cp.getY(i) * 2.3) * 0.12;
+      cp.setXYZ(i, cp.getX(i) * k, cp.getY(i) * k, cp.getZ(i) * k);
+      cuv[i * 2] = 0.03; cuv[i * 2 + 1] = 0.97;
+    }
+    core.computeVertexNormals();
     core.setAttribute('uv', new THREE.BufferAttribute(cuv, 2));
+    setNormalsFrom(core, new THREE.Vector3(0, -b.r * 0.2, 0), 1.0);
     core.translate(b.c.x, b.c.y, b.c.z); leafParts.push(core);
   }
   const leaves = merge(leafParts);
@@ -231,8 +239,8 @@ export function buildBroadleaf(seed: number, kind: 'na' | 'kumbuk' | 'banyan' | 
       farParts.push(q);
     }
     const f = merge(farParts.splice(farParts.length - 7, 7)); setNormalsFrom(f, b.c, 0.9); farParts.push(f);
-    const core = new THREE.IcosahedronGeometry(b.r * 0.66, 0); core.scale(1, 0.62, 1);
-    core.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(core.attributes.position.count * 2).fill(0.5), 2));
+    const core = new THREE.IcosahedronGeometry(b.r * 0.55, 0); core.scale(1, 0.62, 1);
+    core.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(core.attributes.position.count * 2).map((_, i) => (i % 2 ? 0.97 : 0.03)), 2));
     core.translate(b.c.x, b.c.y, b.c.z); farParts.push(core);
   }
   const farTrunk = tube(trunkCurve, 3, trunkR * 1.25, trunkR * 0.7, 5);
@@ -272,54 +280,102 @@ export function buildShrub(seed: number, flower?: string): TreeGeo {
 }
 
 // ---------- chunked instancing ----------
-const CHUNK = 200;
-const LOD_DIST = 110;
+const CHUNK = 160;
+export const LOD = { dist: 110 };
 interface Instance { x: number; y: number; z: number; rot: number; s: number; }
 
 export class InstancedSet {
   meshes: THREE.InstancedMesh[] = [];
-  private lods: { near: THREE.InstancedMesh; far: THREE.InstancedMesh }[] = [];
   constructor(public group: THREE.Group) {}
-  add(geo: THREE.BufferGeometry, mat: THREE.Material, inst: Instance[], castShadow: boolean, receive = true, farGeo?: THREE.BufferGeometry) {
-    // bucket by chunk
+  private bucket(inst: Instance[]) {
     const buckets = new Map<string, Instance[]>();
     for (const i of inst) {
       const k = `${Math.floor(i.x / CHUNK)},${Math.floor(i.z / CHUNK)}`;
       let b = buckets.get(k); if (!b) { b = []; buckets.set(k, b); } b.push(i);
     }
+    return buckets.values();
+  }
+  private make(g: THREE.BufferGeometry, mat: THREE.Material, list: Instance[], shadow: boolean, receive: boolean) {
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3(), p = new THREE.Vector3();
-    const make = (g: THREE.BufferGeometry, list: Instance[], shadow: boolean) => {
-      const im = new THREE.InstancedMesh(g, mat, list.length);
-      list.forEach((it, idx) => {
-        e.set(0, it.rot, 0); q.setFromEuler(e); sc.setScalar(it.s); p.set(it.x, it.y, it.z);
-        m4.compose(p, q, sc); im.setMatrixAt(idx, m4);
-      });
-      im.instanceMatrix.needsUpdate = true;
-      im.castShadow = shadow; im.receiveShadow = receive;
-      im.computeBoundingSphere();
-      this.group.add(im); this.meshes.push(im);
-      return im;
-    };
-    for (const list of buckets.values()) {
-      const near = make(geo, list, castShadow);
-      if (farGeo) { const far = make(farGeo, list, false); far.visible = false; this.lods.push({ near, far }); }
+    const im = new THREE.InstancedMesh(g, mat, list.length);
+    list.forEach((it, idx) => {
+      e.set(0, it.rot, 0); q.setFromEuler(e); sc.setScalar(it.s); p.set(it.x, it.y, it.z);
+      m4.compose(p, q, sc); im.setMatrixAt(idx, m4);
+    });
+    im.instanceMatrix.needsUpdate = true;
+    im.castShadow = shadow; im.receiveShadow = receive;
+    im.computeBoundingSphere();
+    this.group.add(im); this.meshes.push(im);
+    return im;
+  }
+  /** Plain instanced set (no LOD), bucketed into chunks for culling. */
+  add(geo: THREE.BufferGeometry, mat: THREE.Material, inst: Instance[], castShadow: boolean, receive = true) {
+    for (const list of this.bucket(inst)) this.make(geo, mat, list, castShadow, receive);
+  }
+  /** Per-instance LOD: one near mesh per part + one world-wide impostor mesh. */
+  addLOD(parts: [THREE.BufferGeometry, THREE.Material][], far: [THREE.BufferGeometry, THREE.Material] | null, inst: Instance[], castShadow: boolean) {
+    if (!far) { for (const [g, m] of parts) this.add(g, m, inst, castShadow); return; }
+    const n = inst.length;
+    const mats = new Float32Array(n * 16), pos = new Float32Array(n * 3);
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3(), p = new THREE.Vector3();
+    inst.forEach((it, i) => { e.set(0, it.rot, 0); q.setFromEuler(e); sc.setScalar(it.s); p.set(it.x, it.y, it.z); m4.compose(p, q, sc); m4.toArray(mats, i * 16); pos[i * 3] = it.x; pos[i * 3 + 1] = it.y; pos[i * 3 + 2] = it.z; });
+    const near = parts.map(([g, m]) => { const im = new THREE.InstancedMesh(g, m, n); im.castShadow = castShadow; im.receiveShadow = true; im.frustumCulled = false; im.count = 0; this.group.add(im); return im; });
+    const farMesh = new THREE.InstancedMesh(far[0], far[1], n); farMesh.receiveShadow = true; farMesh.frustumCulled = false; farMesh.count = 0; this.group.add(farMesh);
+    this.dyn.push({ near, far: farMesh, mats, pos, n });
+  }
+  private dyn: { near: THREE.InstancedMesh[]; far: THREE.InstancedMesh; mats: Float32Array; pos: Float32Array; n: number }[] = [];
+  private lastCam = new THREE.Vector3(1e9, 0, 0);
+  private lastMax = 0;
+  private repartition(cam: THREE.Vector3, maxDist: number) {
+    const nd2 = LOD.dist * LOD.dist, fd2 = maxDist * maxDist;
+    for (const d of this.dyn) {
+      let ni = 0, fi = 0;
+      const na = d.near.map((m) => m.instanceMatrix.array as Float32Array), fa = d.far.instanceMatrix.array as Float32Array;
+      for (let i = 0; i < d.n; i++) {
+        const dx = d.pos[i * 3] - cam.x, dz = d.pos[i * 3 + 2] - cam.z, d2 = dx * dx + dz * dz;
+        if (d2 < nd2) { for (const a of na) a.set(d.mats.subarray(i * 16, i * 16 + 16), ni * 16); ni++; }
+        else if (d2 < fd2) { fa.set(d.mats.subarray(i * 16, i * 16 + 16), fi * 16); fi++; }
+      }
+      d.near.forEach((m) => { m.count = ni; m.instanceMatrix.needsUpdate = true; });
+      d.far.count = fi; d.far.instanceMatrix.needsUpdate = true;
     }
   }
-  /** Distance culling + LOD switching per chunk (frustum culling is automatic). */
+  /** Distance culling for chunked sets + LOD re-partitioning when the camera has moved. */
   cull(cam: THREE.Vector3, maxDist: number) {
     for (const m of this.meshes) {
       const bs = m.boundingSphere!;
       m.visible = bs.center.distanceTo(cam) - bs.radius < maxDist;
     }
-    for (const l of this.lods) {
-      if (!l.near.visible) { l.far.visible = false; continue; }
-      const bs = l.near.boundingSphere!;
-      // chunk-level LOD: whole chunk switches when its nearest point is beyond LOD_DIST
-      const nearD = bs.center.distanceTo(cam) - bs.radius * 0.75;
-      const useFar = nearD > LOD_DIST;
-      l.near.visible = !useFar; l.far.visible = useFar;
-    }
+    const dx = cam.x - this.lastCam.x, dz = cam.z - this.lastCam.z;
+    if (dx * dx + dz * dz > 64 || maxDist !== this.lastMax) { this.repartition(cam, maxDist); this.lastCam.copy(cam); this.lastMax = maxDist; }
   }
+}
+
+/** Render a tree once into a texture and build a crossed-billboard impostor. */
+export function bakeImpostor(renderer: THREE.WebGLRenderer, parts: [THREE.BufferGeometry, THREE.Material][], res: number): [THREE.BufferGeometry, THREE.Material] {
+  const scene = new THREE.Scene();
+  const box = new THREE.Box3();
+  for (const [g, m] of parts) { const mesh = new THREE.Mesh(g, m); scene.add(mesh); g.computeBoundingBox(); box.union(g.boundingBox!); }
+  scene.add(new THREE.AmbientLight(0xffffff, Math.PI)); // Lambert ambient = albedo / PI * irradiance
+  const w = Math.max(box.max.x - box.min.x, box.max.z - box.min.z) * 1.02, h = (box.max.y - box.min.y) * 1.02;
+  const cy = (box.max.y + box.min.y) / 2, cx = (box.max.x + box.min.x) / 2, cz = (box.max.z + box.min.z) / 2;
+  const cam = new THREE.OrthographicCamera(-w / 2, w / 2, h / 2, -h / 2, 0.1, 200);
+  cam.position.set(cx, cy, cz + 100); cam.lookAt(cx, cy, cz);
+  const rt = new THREE.WebGLRenderTarget(res, Math.round(res * Math.min(2, h / w)), { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+  const prevTarget = renderer.getRenderTarget(), prevClear = renderer.getClearColor(new THREE.Color()), prevAlpha = renderer.getClearAlpha();
+  const prevShadow = renderer.shadowMap.enabled, prevTone = renderer.toneMapping;
+  renderer.shadowMap.enabled = false;
+  renderer.setRenderTarget(rt); renderer.setClearColor(0x3a5a26, 0); renderer.clear();
+  renderer.render(scene, cam);
+  renderer.setRenderTarget(prevTarget); renderer.setClearColor(prevClear, prevAlpha); renderer.shadowMap.enabled = prevShadow; renderer.toneMapping = prevTone;
+  const a = new THREE.PlaneGeometry(w, h), b = new THREE.PlaneGeometry(w, h); b.rotateY(Math.PI / 2);
+  const geo = merge([a, b]); geo.translate(0, cy, 0);
+  // soft "canopy" normals: mostly up, slightly outward
+  const n = geo.attributes.normal, pp = geo.attributes.position;
+  for (let i = 0; i < n.count; i++) { const v = new THREE.Vector3(pp.getX(i) * 0.4, 1, pp.getZ(i) * 0.4).normalize(); n.setXYZ(i, v.x, v.y, v.z); }
+  const mat = new THREE.MeshStandardMaterial({ map: rt.texture, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.9 });
+  windify(mat, 0.4, false);
+  return [geo, mat];
 }
 
 export class Vegetation {
@@ -329,6 +385,8 @@ export class Vegetation {
   private leafMats = new Map<string, THREE.MeshStandardMaterial>();
   private trunkMats = new Map<string, THREE.MeshStandardMaterial>();
 
+  renderer?: THREE.WebGLRenderer;
+  impostorRes = 256;
   constructor(private hf: Heightfield, private col: CollisionWorld, private excl: Exclusions, private density: number) {
     this.set = new InstancedSet(this.group);
   }
@@ -351,12 +409,13 @@ export class Vegetation {
 
   private addType(t: TreeGeo, inst: Instance[], sway: number, shadow = true, leafTint = '#ffffff') {
     if (!inst.length) return;
-    this.set.add(t.trunk, this.trunkMat(t.trunkColor ?? '#6b5a48', sway), inst, shadow, true, t.farTrunk);
-    this.set.add(t.leaves, this.leafMat(t.leafTex, leafTint, sway), inst, shadow, true, t.farLeaves);
+    const parts: [THREE.BufferGeometry, THREE.Material][] = [[t.trunk, this.trunkMat(t.trunkColor ?? '#6b5a48', sway)], [t.leaves, this.leafMat(t.leafTex, leafTint, sway)]];
+    const far = this.renderer && t.trunkR > 0 ? bakeImpostor(this.renderer, parts, this.impostorRes) : null;
+    this.set.addLOD(parts, far, inst, shadow);
     if (t.trunkR > 0) for (const i of inst) this.col.cyl(i.x, i.z, t.trunkR * i.s, i.y - 1, i.y + 8);
   }
 
-  build(detail: number) {
+  build(detail: number, variantsPerType = 4, treeShadows = true) {
     const hf = this.hf, rnd = mulberry32(2024);
     // Variants of each type for visual variety
     const variants = {
@@ -371,6 +430,8 @@ export class Vegetation {
       ixora: [buildShrub(900, '#d8342c')],
       hibiscus: [buildShrub(901, '#e84a5f')],
     };
+    for (const k of Object.keys(variants) as (keyof typeof variants)[]) variants[k] = variants[k].slice(0, variantsPerType);
+    const vcount = (k: keyof typeof variants, n: number) => Math.floor(rnd() * Math.min(n, variants[k].length));
     type K = keyof typeof variants;
     const buckets: Record<string, Instance[]> = {};
     const push = (k: K, v: number, i: Instance) => { const key = k + v; (buckets[key] ??= []).push(i); };
@@ -395,11 +456,11 @@ export class Vegetation {
         if (!ok(jx, jz, 3.5)) continue;
         const y = hf.height(jx, jz), t = rnd();
         const inst = { x: jx, y, z: jz, rot: rnd() * 6.28, s: 0.85 + rnd() * 0.3 };
-        if (t < 0.45) push('coconut', Math.floor(rnd() * 4), inst);
-        else if (t < 0.62) push('banana', Math.floor(rnd() * 2), inst);
-        else if (t < 0.78) push('areca', Math.floor(rnd() * 2), inst);
+        if (t < 0.45) push('coconut', vcount('coconut', 4), inst);
+        else if (t < 0.62) push('banana', vcount('banana', 2), inst);
+        else if (t < 0.78) push('areca', vcount('areca', 2), inst);
         else if (t < 0.88) push('ixora', 0, inst);
-        else push('shrub', Math.floor(rnd() * 3), inst);
+        else push('shrub', vcount('shrub', 3), inst);
         continue;
       }
       if (r < fd * (outer ? 1.2 : 0.95)) {
@@ -407,12 +468,12 @@ export class Vegetation {
         const y = hf.height(jx, jz), t = rnd();
         const inst = { x: jx, y, z: jz, rot: rnd() * 6.28, s: 0.8 + rnd() * 0.45 };
         const nearStream = hf.channelQuery(STREAM, jx, jz, 25) !== null;
-        if (nearStream && t < 0.5) push('kumbuk', Math.floor(rnd() * 2), inst);   // Kumbuk lines dry-zone rivers
-        else if (t < 0.38) push('na', Math.floor(rnd() * 2), inst);
-        else if (t < 0.62) push('kumbuk', Math.floor(rnd() * 2), inst);
+        if (nearStream && t < 0.5) push('kumbuk', vcount('kumbuk', 2), inst);   // Kumbuk lines dry-zone rivers
+        else if (t < 0.38) push('na', vcount('na', 2), inst);
+        else if (t < 0.62) push('kumbuk', vcount('kumbuk', 2), inst);
         else if (t < 0.68) push('banyan', 0, inst);
-        else if (t < 0.76) push('palmyrah', Math.floor(rnd() * 2), inst);
-        else push('shrub', Math.floor(rnd() * 3), { ...inst, s: 0.8 + rnd() * 0.8 });
+        else if (t < 0.76) push('palmyrah', vcount('palmyrah', 2), inst);
+        else push('shrub', vcount('shrub', 3), { ...inst, s: 0.8 + rnd() * 0.8 });
         continue;
       }
       // sparse savanna trees/palmyrah in open land
@@ -421,7 +482,7 @@ export class Vegetation {
         const y = hf.height(jx, jz);
         push(rnd() < 0.6 ? 'palmyrah' : 'na', 0, { x: jx, y, z: jz, rot: rnd() * 6.28, s: 0.9 + rnd() * 0.3 });
       } else if (r > 0.94 && !outer && ok(jx, jz, 1.5)) {
-        push('shrub', Math.floor(rnd() * 3), { x: jx, y: hf.height(jx, jz), z: jz, rot: rnd() * 6.28, s: 0.7 + rnd() * 0.6 });
+        push('shrub', vcount('shrub', 3), { x: jx, y: hf.height(jx, jz), z: jz, rot: rnd() * 6.28, s: 0.7 + rnd() * 0.6 });
       }
     }
     for (const k of Object.keys(variants) as K[]) {
@@ -429,7 +490,7 @@ export class Vegetation {
         const inst = buckets[k + vi]; if (!inst) return;
         const sway = k === 'coconut' || k === 'areca' ? 1.4 : k === 'shrub' || k === 'ixora' || k === 'hibiscus' ? 0.5 : k === 'banana' ? 1.0 : 0.7;
         const tint = k === 'na' ? '#f2f6ea' : k === 'kumbuk' ? '#e8f0d8' : k === 'banyan' ? '#dfe8d0' : '#ffffff';
-        this.addType(tg, inst, sway, k !== 'shrub', tint);
+        this.addType(tg, inst, sway, treeShadows && k !== 'shrub', tint);
       });
     }
   }

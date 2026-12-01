@@ -56,7 +56,7 @@ function house(ctx: BuildContext, x: number, z: number, rot: number, roof: 'that
   const panel = new THREE.Mesh(boxUV(dw - 0.04, wh - 0.34, 0.07, 1), M.darkWood);
   panel.position.set((dw - 0.04) / 2, (wh - 0.34) / 2, 0); panel.castShadow = true; door.add(panel);
   for (const yy of [0.4, 1.5]) { const bar = new THREE.Mesh(boxUV(dw - 0.1, 0.08, 0.04, 1), M.wood); bar.position.set((dw - 0.04) / 2, yy, 0.05); door.add(bar); }
-  door.position.set(hinge[0], fy, hinge[1]); door.rotation.y = rot; ctx.group.add(door);
+  door.position.set(hinge[0], fy, hinge[1]); door.rotation.y = rot; door.userData.dynamic = true; ctx.group.add(door);
   const dc = L(doorX, D / 2 - t / 2);
   const col = ctx.world.box(dc[0], dc[1], dw / 2, 0.08, rot, fy, fy + wh);
   let open = idx % 3 === 0, cur = open ? 1 : 0;
@@ -101,7 +101,7 @@ export function buildVillage(ctx: BuildContext): VillageRefs {
     const weight = new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 6), M.rock); weight.position.x = 3.2; sweep.add(weight);
     const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 2.4, 4), M.darkWood); rope.position.set(-3.4, -1.2, 0); sweep.add(rope);
     const bucket = makeClayPot(0.14); bucket.position.set(-3.4, -2.6, 0); sweep.add(bucket);
-    ctx.group.add(sweep);
+    sweep.userData.dynamic = true; ctx.group.add(sweep);
     refs.wellSweep = sweep;
     let drawT = 0;
     sweep.rotation.z = -0.32;
@@ -154,7 +154,7 @@ export function buildVillage(ctx: BuildContext): VillageRefs {
     const pot = makeClayPot(0.26, '#5e3a26'); pot.position.set(x, y + 0.22, z); ctx.group.add(pot);
     ctx.world.cyl(x, z, 0.55, y, y + 0.7);
     const fire = new THREE.PointLight(0xff8a3a, 2.5, 7, 2); fire.position.set(x, y + 0.3, z); ctx.group.add(fire); ctx.lights.push(fire);
-    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.35, 6), materials().lamp); flame.position.set(x, y + 0.12, z); ctx.group.add(flame);
+    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.35, 6), materials().lamp); flame.position.set(x, y + 0.12, z); flame.userData.dynamic = true; ctx.group.add(flame);
     // smoke puffs
     const smokeMat = new THREE.SpriteMaterial({ color: '#d8d0c8', transparent: true, opacity: 0.25, depthWrite: false });
     const puffs: THREE.Sprite[] = [];

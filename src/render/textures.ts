@@ -299,8 +299,9 @@ export const Tex = {
     }
     // Cluster of leaves on a card (broad canopy)
     const count = kind === 'bodhi' ? 70 : 85;
-    // solid centre so canopy cores sampling uv (0.5, 0.5) are opaque
+    // solid centre + a darker swatch in the corner used by the opaque canopy cores (uv ≈ 0.03, 0.97)
     g.fillStyle = greens[1]; g.beginPath(); g.arc(s / 2, s / 2, s * 0.07, 0, Math.PI * 2); g.fill();
+    g.fillStyle = kind === 'bodhi' ? '#355e22' : '#2c4f1e'; g.fillRect(0, 0, 16, 16);
     for (let i = 0; i < count; i++) {
       const cx = s * 0.5 + (rnd() - 0.5) * s * 0.7, cy = s * 0.5 + (rnd() - 0.5) * s * 0.7;
       const len = s * (kind === 'bodhi' ? 0.17 : 0.15) * (0.7 + rnd() * 0.5);
