@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#1a120a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="description" content="Ancient Sri Lanka – A Journey Through a Lost Civilization. An open-world 3D exploration game inspired by the Anuradhapura Kingdom." />
+  <title>Ancient Sri Lanka – A Journey Through a Lost Civilization</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M32 6v8M24 14h16v6H24zM14 44c0-14 8-24 18-24s18 10 18 24z' fill='%23f2e6c8' stroke='%23a0743a' stroke-width='2'/%3E%3Crect x='8' y='44' width='48' height='8' fill='%23d8c49a'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="game"></canvas>
+
+    <!-- Loading -->
+    <section id="loading" class="screen show">
+      <div class="load-inner">
+        <div class="emblem small"></div>
+        <h1 class="title">ANCIENT SRI LANKA</h1>
+        <div class="bar"><div id="load-bar"></div></div>
+        <p id="load-text">Preparing the journey…</p>
+        <p class="load-tip" id="load-tip"></p>
+      </div>
+    </section>
+
+    <!-- Main menu -->
+    <section id="menu" class="screen">
+      <div class="menu-vignette"></div>
+      <div class="menu-inner">
+        <div class="emblem"></div>
+        <h1 class="title big">ANCIENT SRI LANKA</h1>
+        <p class="subtitle">A Journey Through a Lost Civilization</p>
+        <nav class="menu-buttons">
+          <button data-action="play" class="primary">Explore</button>
+          <button data-action="settings">Settings</button>
+          <button data-action="controls">Controls</button>
+          <button data-action="about">About</button>
+          <button data-action="credits">Credits</button>
+        </nav>
+        <p class="menu-foot">Inspired by the Anuradhapura Kingdom · c. 3rd century BCE – 10th century CE</p>
+      </div>
+    </section>
+
+    <!-- Generic panels -->
+    <section id="panel" class="screen modal">
+      <div class="panel-card">
+        <header><h2 id="panel-title"></h2><button class="close" data-action="close-panel" aria-label="Close">✕</button></header>
+        <div id="panel-body"></div>
+      </div>
+    </section>
+
+    <!-- Pause -->
+    <section id="pause" class="screen modal">
+      <div class="panel-card narrow">
+        <header><h2>Paused</h2></header>
+        <nav class="menu-buttons">
+          <button data-action="resume" class="primary">Resume</button>
+          <button data-action="map">World Map</button>
+          <button data-action="settings">Settings</button>
+          <button data-action="controls">Controls</button>
+          <button data-action="restart">Restart at Village</button>
+          <button data-action="mainmenu">Main Menu</button>
+        </nav>
+      </div>
+    </section>
+
+    <!-- HUD -->
+    <section id="hud">
+      <div id="location"><span class="loc-small">You are near</span><span id="loc-name"></span></div>
+      <div id="prompt"><kbd id="prompt-key">E</kbd><span id="prompt-text"></span></div>
+      <div id="toast"></div>
+      <div id="fps"></div>
+      <div id="compass"><div id="compass-strip"></div><div id="compass-mark"></div></div>
+      <div id="click-hint">Click to look around · Esc to pause</div>
+      <div id="info" class="info-card">
+        <div class="info-head"><span id="info-kicker"></span><h3 id="info-title"></h3></div>
+        <div id="info-body"></div>
+        <div class="info-foot"><button data-action="close-info" class="ghost">Continue <kbd class="desk">E</kbd></button></div>
+      </div>
+      <div id="dialog" class="dialog-card">
+        <div class="dlg-name" id="dlg-name"></div>
+        <div class="dlg-text" id="dlg-text"></div>
+        <div class="dlg-foot"><button data-action="dialog-next" class="ghost">Continue <kbd class="desk">E</kbd></button></div>
+      </div>
+      <div id="map" class="map-card">
+        <canvas id="map-canvas" width="720" height="720"></canvas>
+        <div class="map-foot"><span>World Map — the arrow marks you</span><button data-action="close-map" class="ghost">Close <kbd class="desk">M</kbd></button></div>
+      </div>
+    </section>
+
+    <!-- Touch controls -->
+    <section id="touch">
+      <div id="joy-zone"></div>
+      <div id="look-zone"></div>
+      <div id="joy"><div id="joy-knob"></div></div>
+      <button id="btn-pause" class="tbtn small" aria-label="Pause">❚❚</button>
+      <button id="btn-map" class="tbtn small" aria-label="Map">⌖</button>
+      <button id="btn-cam" class="tbtn small" aria-label="Camera">◉</button>
+      <button id="btn-run" class="tbtn" aria-label="Run">RUN</button>
+      <button id="btn-jump" class="tbtn big" aria-label="Jump">⤒</button>
+      <button id="btn-act" class="tbtn" aria-label="Interact">E</button>
+    </section>
+
+    <div id="rotate"><div class="rot-icon">⟳</div><p>Rotate your device to landscape for the best journey.</p><button data-action="dismiss-rotate" class="ghost">Continue in portrait</button></div>
+    <div id="fatal" class="screen"><div class="panel-card narrow"><h2>Unable to start</h2><p id="fatal-msg"></p></div></div>
+  </div>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
